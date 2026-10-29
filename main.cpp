@@ -16,5 +16,5 @@ int main() {
 }
 
 // EASY COMPILATION TEXT STRING FOR DYLAN DO NOT DELETE
-// g++ -Wall main.cpp business_logic_layer/business_logic_layer.cpp data_layer/data_layer.cpp presentation_layer/presentation_layer.cpp -o app
-// ./app
+// g++ main.cpp business_logic_layer/business_logic_layer.cpp data_layer/data_layer.cpp presentation_layer/presentation_layer.cpp sqlite3.o -o app.exe
+// ./app.exe
