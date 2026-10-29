@@ -1,4 +1,5 @@
 #include <iostream>
+using namespace std;
 
 // Inclusions of the presentation layer
 // Workflow should be main -> presentation layer -> business layer -> data layer per reqiurements for 3 layer data strategy
@@ -6,6 +7,14 @@
 
 int main() {
     // ENTRY POINT TO PROGRAM
-    std::cout << "Hello, World!" << std::endl;
+    cout << "Hello, World!" << endl;
+    // Call to presentation layer
+    Presentation p;
+    // Navigates to the presentation layer -> business layer -> data layer to print a test method. Jus to ensure everything is communicating
+    p.b.d.printTestData();
     return 0;
 }
+
+// EASY COMPILATION TEXT STRING FOR DYLAN DO NOT DELETE
+// g++ -Wall main.cpp business_logic_layer/business_logic_layer.cpp data_layer/data_layer.cpp presentation_layer/presentation_layer.cpp -o app
+// ./app
