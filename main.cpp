@@ -12,9 +12,12 @@ int main() {
     Presentation p;
     // Navigates to the presentation layer -> business layer -> data layer to print a test method. Jus to ensure everything is communicating
     p.b.d.printTestData();
+    p.testButtonClickAddFlight();
+    p.testButtonClickAddFlight();
+    p.testButtonClickShowFlights();
     return 0;
 }
 
-// EASY COMPILATION TEXT STRING FOR DYLAN DO NOT DELETE
+// CMD TEXT STRING FOR DYLAN DO NOT DELETE
 // g++ main.cpp business_logic_layer/business_logic_layer.cpp data_layer/data_layer.cpp presentation_layer/presentation_layer.cpp sqlite3.o -o app.exe
 // ./app.exe
