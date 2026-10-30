@@ -10,10 +10,11 @@ int main() {
     cout << "Hello, World!" << endl;
     // Call to presentation layer
     Presentation p;
-    // Navigates to the presentation layer -> business layer -> data layer to print a test method. Jus to ensure everything is communicating
-    p.b.d.printTestData();
-    p.testButtonClickAddFlight();
-    p.testButtonClickAddFlight();
+    p.b.d.clearFlights(); // clears flight from the database for testing purposes
+    p.testButtonClickAddFlight("Calgary", 200);
+    p.testButtonClickAddFlight("Edmonton", 30);
+    p.testButtonClickShowFlights();
+    p.testButtonDeleteLastFlight();
     p.testButtonClickShowFlights();
     return 0;
 }

@@ -3,8 +3,8 @@
 class Presentation
 {
 public:
-    void printTestData(); // Method simluates the clicking of a button until the GUI is setup
     Business b;
-    void testButtonClickAddFlight(); // Adds a tst flight to SQL
+    void testButtonClickAddFlight(const string& name, int price); // Adds a tst flight to SQL
     void testButtonClickShowFlights(); // shows all flights in SQL
+    void testButtonDeleteLastFlight(); // deletes the last flight in sql
 };

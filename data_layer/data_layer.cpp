@@ -23,10 +23,6 @@ Data::~Data()
     sqlite3_close(db);
 }
 
-void Data::printTestData(){
-    cout << "printing test data" << endl;
-}
-
 void Data::addFlight(const string& name, int price)
 {
     string sql =
@@ -65,5 +61,17 @@ void Data::showFlights(){
     }
 }
 
+void Data::deleteLastFlight()
+{
+    const char* sql =
+        "DELETE FROM Flights "
+        "WHERE id = (SELECT MAX(id) FROM Flights);";
 
+    sqlite3_exec(db, sql, nullptr, nullptr, nullptr);
+}
+
+void Data::clearFlights()
+{
+    sqlite3_exec(db, "DELETE FROM Flights;", nullptr, nullptr, nullptr);
+}
 
