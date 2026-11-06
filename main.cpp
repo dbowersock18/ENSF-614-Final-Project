@@ -1,4 +1,5 @@
 #include <iostream>
+#include <string>
 using namespace std;
 
 // Inclusions of the presentation layer
@@ -11,8 +12,8 @@ int main() {
     // Call to presentation layer
     Presentation p;
     p.b.d.clearFlights(); // clears flight from the database for testing purposes
-    p.testButtonClickAddFlight("Calgary", 200);
-    p.testButtonClickAddFlight("Edmonton", 30);
+    p.testButtonClickAddFlight(001,"WestJet","Calgary","Edmonton","2026/11/06",400,100);
+    p.testButtonClickAddFlight(002,"WestJet","Edmonton","Calgary","2026/11/07",100,50);
     p.testButtonClickShowFlights();
     p.testButtonDeleteLastFlight();
     p.testButtonClickShowFlights();

@@ -8,7 +8,14 @@ public:
     Data(); // constructor
     ~Data(); // destructor
     sqlite3* db; // creation of sqlite3 database
-    void addFlight(const string& name, int price); // inserts flight into database
+    void addFlight(int flightID,
+               const string& airline,
+               const string& origin,
+               const string& destination,
+               const string& date,
+               double price,
+               int totalSeats,
+               int availableSeats);    
     void showFlights(); // displays all flights in the database
     void deleteLastFlight(); // deletes the last flight in the database
     void clearFlights(); // clears the database
