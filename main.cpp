@@ -17,6 +17,16 @@ int main() {
     p.testButtonClickShowFlights();
     p.testButtonDeleteLastFlight();
     p.testButtonClickShowFlights();
+
+    // Customer tests
+    p.b.d.clearCustomers(); // clears customers from the database for testing purposes
+    p.testButtonClickAddCustomer(1,"Jane","Doe","jane@example.com","403-555-0101");
+    p.testButtonClickAddCustomer(2,"Liam","O'Brien","liam@example.com","587-555-0199");
+    p.testButtonClickAddCustomer(1,"Dup","Licate","dup@example.com","");   // rejected: duplicate ID
+    p.testButtonClickAddCustomer(3,"Bad","Email","not-an-email","");       // rejected: invalid email
+    p.testButtonClickShowCustomers();
+    p.testButtonDeleteCustomer(2);
+    p.testButtonClickShowCustomers();
     return 0;
 }
 

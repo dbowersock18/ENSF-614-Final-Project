@@ -23,3 +23,21 @@ void Presentation::testButtonClickShowFlights(){
 void Presentation::testButtonDeleteLastFlight(){
     b.deleteLastEntry();
 }
+
+void Presentation::testButtonClickAddCustomer(
+    int customerID,
+    const string& firstName,
+    const string& lastName,
+    const string& email,
+    const string& phone)
+{
+    b.addCustomer(customerID, firstName, lastName, email, phone);
+}
+
+void Presentation::testButtonClickShowCustomers(){
+    b.showCustomers();
+}
+
+void Presentation::testButtonDeleteCustomer(int customerID){
+    b.deleteCustomer(customerID);
+}

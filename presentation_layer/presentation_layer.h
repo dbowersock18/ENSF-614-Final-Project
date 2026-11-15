@@ -14,4 +14,13 @@ public:
         int totalSeats); // adds flight to database
     void testButtonClickShowFlights(); // shows all flights in SQL
     void testButtonDeleteLastFlight(); // deletes the last flight in sql
+
+    void testButtonClickAddCustomer(
+        int customerID,
+        const string& firstName,
+        const string& lastName,
+        const string& email,
+        const string& phone); // adds customer to database
+    void testButtonClickShowCustomers(); // shows all customers in SQL
+    void testButtonDeleteCustomer(int customerID); // deletes a customer by ID
 };
