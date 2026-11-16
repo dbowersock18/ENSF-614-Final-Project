@@ -6,6 +6,7 @@
 
 class Flight; // forward declaration
 class Customer; // forward declaration
+class Reservation; // forward declaration
 
 class Business{
 public:
@@ -19,7 +20,13 @@ public:
     bool addCustomer(int customerID, const string& firstName, const string& lastName, const string& email, const string& phone); // validates then adds customer, returns false if rejected
     bool addCustomer(Customer& customer); // add customer to database if customer object is passed
     void showCustomers(); // shows all customers in the database
-    void deleteCustomer(int customerID); // deletes a customer if they exist
+    void deleteCustomer(int customerID); // deletes a customer if they exist and have no active reservations
+
+    // Reservation behaviour
+    int bookFlight(int customerID, int flightID); // books a seat if customer and flight exist and a seat is free, returns reservationID or -1
+    bool cancelReservation(int reservationID); // cancels a confirmed reservation and frees the seat
+    void showReservations(); // shows all reservations
+    void showCustomerReservations(int customerID); // shows one customer's reservations
 };
 
 class Flight {
@@ -66,6 +73,27 @@ public:
     // setters (ID is fixed once created)
     void setEmail(const string& email);
     void setPhone(const string& phone);
+};
+
+class Reservation {
+private:
+    int reservationID;
+    int customerID;
+    int flightID;
+    string bookingDate;
+    string status; // "CONFIRMED" or "CANCELLED"
+public:
+    // Constructor
+    Reservation (int reservationID, int customerID, int flightID, const string& bookingDate, const string& status = "CONFIRMED");
+    // getters
+    int getReservationID() const;
+    int getCustomerID() const;
+    int getFlightID() const;
+    string getBookingDate() const;
+    string getStatus() const;
+    bool isConfirmed() const;
+    // setters
+    void cancel(); // sets status to CANCELLED
 };
 
 // Thoughts on Business Class

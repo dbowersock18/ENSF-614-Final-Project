@@ -11,6 +11,7 @@ int main() {
     cout << "Hello, World!" << endl;
     // Call to presentation layer
     Presentation p;
+    p.b.d.clearReservations(); // reservations point at flights/customers, so clear them first
     p.b.d.clearFlights(); // clears flight from the database for testing purposes
     p.testButtonClickAddFlight(001,"WestJet","Calgary","Edmonton","2026/11/06",400,100);
     p.testButtonClickAddFlight(002,"WestJet","Edmonton","Calgary","2026/11/07",100,50);
@@ -27,6 +28,21 @@ int main() {
     p.testButtonClickShowCustomers();
     p.testButtonDeleteCustomer(2);
     p.testButtonClickShowCustomers();
+
+    // Reservation tests
+    p.testButtonClickAddFlight(003,"Air Canada","Calgary","Vancouver","2026/12/01",250,1); // only 1 seat
+    p.testButtonClickBookFlight(1, 3);    // ok: takes the only seat
+    p.testButtonClickBookFlight(1, 3);    // refused: flight full
+    p.testButtonClickBookFlight(99, 1);   // refused: unknown customer
+    p.testButtonClickBookFlight(1, 42);   // refused: unknown flight
+    p.testButtonClickBookFlight(1, 1);    // ok
+    p.testButtonDeleteCustomer(1);        // refused: customer has active reservations
+    p.testButtonClickShowReservations();
+    p.testButtonClickCancelReservation(1); // ok: seat on flight 3 is freed
+    p.testButtonClickCancelReservation(1); // refused: already cancelled
+    p.testButtonClickCancelReservation(77); // refused: no such reservation
+    p.testButtonClickShowCustomerReservations(1);
+    p.testButtonClickShowFlights();       // flight 3 back to 1 seat, flight 1 down to 99
     return 0;
 }
 

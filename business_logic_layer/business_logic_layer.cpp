@@ -2,6 +2,7 @@
 using namespace std;
 
 #include <string>
+#include <ctime>
 #include "business_logic_layer.h"
 
 void Business::deleteLastEntry(){
@@ -160,6 +161,11 @@ void Business::deleteCustomer(int customerID)
         cout << "No customer with ID " << customerID << endl;
         return;
     }
+    if (d.countActiveReservations(customerID) > 0)
+    {
+        cout << "Customer " << customerID << " not deleted: they still have active reservations" << endl;
+        return;
+    }
     d.deleteCustomer(customerID);
     cout << "Deleted customer " << customerID << endl;
 }
@@ -209,4 +215,125 @@ void Customer::setEmail(const string& email) {
 
 void Customer::setPhone(const string& phone) {
     this->phone = phone;
+}
+
+// ---------------- RESERVATION ----------------
+
+// today's date in the same format the flights use (YYYY/MM/DD)
+static string todaysDate()
+{
+    time_t now = time(nullptr);
+    char buffer[11];
+    strftime(buffer, sizeof(buffer), "%Y/%m/%d", localtime(&now));
+    return string(buffer);
+}
+
+// Business rules for booking: customer must exist, flight must exist, flight must have a free seat
+int Business::bookFlight(int customerID, int flightID)
+{
+    if (!d.customerExists(customerID))
+    {
+        cout << "Booking refused: no customer with ID " << customerID << endl;
+        return -1;
+    }
+    int seats = d.getAvailableSeats(flightID);
+    if (seats < 0)
+    {
+        cout << "Booking refused: no flight with ID " << flightID << endl;
+        return -1;
+    }
+    if (seats == 0)
+    {
+        cout << "Booking refused: flight " << flightID << " is full" << endl;
+        return -1;
+    }
+    int reservationID = d.addReservation(customerID, flightID, todaysDate());
+    if (reservationID < 0)
+    {
+        cout << "Booking failed" << endl;
+        return -1;
+    }
+    cout << "Booked reservation " << reservationID
+         << " (customer " << customerID << ", flight " << flightID << ")" << endl;
+    return reservationID;
+}
+
+bool Business::cancelReservation(int reservationID)
+{
+    string status = d.getReservationStatus(reservationID);
+    if (status.empty())
+    {
+        cout << "Cancel refused: no reservation with ID " << reservationID << endl;
+        return false;
+    }
+    if (status == "CANCELLED")
+    {
+        cout << "Cancel refused: reservation " << reservationID << " is already cancelled" << endl;
+        return false;
+    }
+    if (!d.cancelReservation(reservationID))
+    {
+        cout << "Cancel failed" << endl;
+        return false;
+    }
+    cout << "Cancelled reservation " << reservationID << endl;
+    return true;
+}
+
+void Business::showReservations()
+{
+    d.showReservations();
+}
+
+void Business::showCustomerReservations(int customerID)
+{
+    if (!d.customerExists(customerID))
+    {
+        cout << "No customer with ID " << customerID << endl;
+        return;
+    }
+    d.showReservationsForCustomer(customerID);
+}
+
+// Class Reservation specific behaviour
+// Constructor
+Reservation::Reservation(int reservationID,
+                         int customerID,
+                         int flightID,
+                         const string& bookingDate,
+                         const string& status)
+                         :reservationID(reservationID),
+                          customerID(customerID),
+                          flightID(flightID),
+                          bookingDate(bookingDate),
+                          status(status)
+                         {}
+
+// setters and getters
+int Reservation::getReservationID() const {
+    return reservationID;
+}
+
+int Reservation::getCustomerID() const {
+    return customerID;
+}
+
+int Reservation::getFlightID() const {
+    return flightID;
+}
+
+std::string Reservation::getBookingDate() const {
+    return bookingDate;
+}
+
+std::string Reservation::getStatus() const {
+    return status;
+}
+
+bool Reservation::isConfirmed() const {
+    return status == "CONFIRMED";
+}
+
+void Reservation::cancel() {
+    status = "CANCELLED";
 }

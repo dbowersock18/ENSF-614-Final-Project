@@ -23,4 +23,9 @@ public:
         const string& phone); // adds customer to database
     void testButtonClickShowCustomers(); // shows all customers in SQL
     void testButtonDeleteCustomer(int customerID); // deletes a customer by ID
+
+    void testButtonClickBookFlight(int customerID, int flightID); // books a seat on a flight for a customer
+    void testButtonClickCancelReservation(int reservationID); // cancels a reservation
+    void testButtonClickShowReservations(); // shows all reservations in SQL
+    void testButtonClickShowCustomerReservations(int customerID); // shows one customer's reservations
 };

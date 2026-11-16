@@ -41,3 +41,19 @@ void Presentation::testButtonClickShowCustomers(){
 void Presentation::testButtonDeleteCustomer(int customerID){
     b.deleteCustomer(customerID);
 }
+
+void Presentation::testButtonClickBookFlight(int customerID, int flightID){
+    b.bookFlight(customerID, flightID);
+}
+
+void Presentation::testButtonClickCancelReservation(int reservationID){
+    b.cancelReservation(reservationID);
+}
+
+void Presentation::testButtonClickShowReservations(){
+    b.showReservations();
+}
+
+void Presentation::testButtonClickShowCustomerReservations(int customerID){
+    b.showCustomerReservations(customerID);
+}

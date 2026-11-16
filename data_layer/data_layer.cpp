@@ -31,6 +31,16 @@ Data::Data()
             "phone TEXT"
             ");";
     sqlite3_exec(db, customerSql, nullptr, nullptr, nullptr);
+
+    const char* reservationSql =
+            "CREATE TABLE IF NOT EXISTS Reservations ("
+            "reservationID INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "customerID INTEGER NOT NULL REFERENCES Customers(customerID),"
+            "flightID INTEGER NOT NULL REFERENCES Flights(flightID),"
+            "bookingDate TEXT NOT NULL,"
+            "status TEXT NOT NULL DEFAULT 'CONFIRMED'" // CONFIRMED or CANCELLED
+            ");";
+    sqlite3_exec(db, reservationSql, nullptr, nullptr, nullptr);
 }
 
 Data::~Data()
@@ -198,4 +208,211 @@ void Data::deleteCustomer(int customerID)
 void Data::clearCustomers()
 {
     sqlite3_exec(db, "DELETE FROM Customers;", nullptr, nullptr, nullptr);
+}
+
+// ---------------- RESERVATIONS ----------------
+
+/*
+Same output format as printCallback, but for prepared statements
+(sqlite3_exec can't take ? parameters, so filtered queries need this instead)
+*/
+static void printStatementRows(sqlite3_stmt* stmt)
+{
+    int columns = sqlite3_column_count(stmt);
+    while (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        cout << "----------------------------" << endl;
+        for (int i = 0; i < columns; i++)
+        {
+            const unsigned char* value = sqlite3_column_text(stmt, i);
+            cout << sqlite3_column_name(stmt, i) << ": "
+                 << (value ? (const char*)value : "NULL")
+                 << endl;
+        }
+        cout << "----------------------------" << endl;
+    }
+}
+
+int Data::getAvailableSeats(int flightID)
+{
+    const char* sql = "SELECT availableSeats FROM Flights WHERE flightID = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        return -1;
+    }
+    sqlite3_bind_int(stmt, 1, flightID);
+    int seats = -1;
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        seats = sqlite3_column_int(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return seats;
+}
+
+/*
+Booking is two writes (take a seat + insert reservation). They run inside one
+transaction so either both happen or neither does - seat counts can't drift.
+The seat UPDATE only succeeds if availableSeats > 0, so a full flight can't be overbooked.
+*/
+int Data::addReservation(int customerID, int flightID, const string& bookingDate)
+{
+    sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
+
+    // 1. take a seat
+    sqlite3_stmt* seatStmt = nullptr;
+    sqlite3_prepare_v2(db,
+        "UPDATE Flights SET availableSeats = availableSeats - 1 "
+        "WHERE flightID = ? AND availableSeats > 0;",
+        -1, &seatStmt, nullptr);
+    sqlite3_bind_int(seatStmt, 1, flightID);
+    sqlite3_step(seatStmt);
+    sqlite3_finalize(seatStmt);
+
+    if (sqlite3_changes(db) != 1) // no seat was taken
+    {
+        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+        return -1;
+    }
+
+    // 2. insert the reservation
+    sqlite3_stmt* insertStmt = nullptr;
+    sqlite3_prepare_v2(db,
+        "INSERT INTO Reservations (customerID, flightID, bookingDate, status) "
+        "VALUES (?, ?, ?, 'CONFIRMED');",
+        -1, &insertStmt, nullptr);
+    sqlite3_bind_int(insertStmt, 1, customerID);
+    sqlite3_bind_int(insertStmt, 2, flightID);
+    sqlite3_bind_text(insertStmt, 3, bookingDate.c_str(), -1, SQLITE_TRANSIENT);
+    bool ok = (sqlite3_step(insertStmt) == SQLITE_DONE);
+    sqlite3_finalize(insertStmt);
+
+    if (!ok)
+    {
+        cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+        return -1;
+    }
+
+    int reservationID = (int)sqlite3_last_insert_rowid(db);
+    sqlite3_exec(db, "COMMIT;", nullptr, nullptr, nullptr);
+    return reservationID;
+}
+
+string Data::getReservationStatus(int reservationID)
+{
+    const char* sql = "SELECT status FROM Reservations WHERE reservationID = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        return "";
+    }
+    sqlite3_bind_int(stmt, 1, reservationID);
+    string status = "";
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        status = (const char*)sqlite3_column_text(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return status;
+}
+
+// Same idea as addReservation: cancel + give the seat back happen together or not at all
+bool Data::cancelReservation(int reservationID)
+{
+    sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
+
+    // 1. mark cancelled (only if currently confirmed)
+    sqlite3_stmt* cancelStmt = nullptr;
+    sqlite3_prepare_v2(db,
+        "UPDATE Reservations SET status = 'CANCELLED' "
+        "WHERE reservationID = ? AND status = 'CONFIRMED';",
+        -1, &cancelStmt, nullptr);
+    sqlite3_bind_int(cancelStmt, 1, reservationID);
+    sqlite3_step(cancelStmt);
+    sqlite3_finalize(cancelStmt);
+
+    if (sqlite3_changes(db) != 1)
+    {
+        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+        return false;
+    }
+
+    // 2. give the seat back to that reservation's flight
+    sqlite3_stmt* seatStmt = nullptr;
+    sqlite3_prepare_v2(db,
+        "UPDATE Flights SET availableSeats = availableSeats + 1 "
+        "WHERE flightID = (SELECT flightID FROM Reservations WHERE reservationID = ?) "
+        "AND availableSeats < totalSeats;",
+        -1, &seatStmt, nullptr);
+    sqlite3_bind_int(seatStmt, 1, reservationID);
+    sqlite3_step(seatStmt);
+    sqlite3_finalize(seatStmt);
+
+    sqlite3_exec(db, "COMMIT;", nullptr, nullptr, nullptr);
+    return true;
+}
+
+int Data::countActiveReservations(int customerID)
+{
+    const char* sql =
+        "SELECT COUNT(*) FROM Reservations WHERE customerID = ? AND status = 'CONFIRMED';";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, customerID);
+    int count = 0;
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        count = sqlite3_column_int(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return count;
+}
+
+// Joins in the customer name and flight route so the output is readable
+static const char* RESERVATION_SELECT =
+    "SELECT r.reservationID, "
+    "r.customerID, c.firstName || ' ' || c.lastName AS customer, "
+    "r.flightID, f.airline, f.origin || ' -> ' || f.destination AS route, "
+    "f.date AS flightDate, r.bookingDate, r.status "
+    "FROM Reservations r "
+    "LEFT JOIN Customers c ON c.customerID = r.customerID "
+    "LEFT JOIN Flights f ON f.flightID = r.flightID ";
+
+void Data::showReservations()
+{
+    string sql = string(RESERVATION_SELECT) + "ORDER BY r.reservationID;";
+    char* errMsg = nullptr;
+
+    if (sqlite3_exec(db, sql.c_str(), printCallback, nullptr, &errMsg) != SQLITE_OK)
+    {
+        cout << "SQL Error: " << errMsg << endl;
+        sqlite3_free(errMsg);
+    }
+}
+
+void Data::showReservationsForCustomer(int customerID)
+{
+    string sql = string(RESERVATION_SELECT) +
+        "WHERE r.customerID = ? ORDER BY r.reservationID;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        return;
+    }
+    sqlite3_bind_int(stmt, 1, customerID);
+    printStatementRows(stmt);
+    sqlite3_finalize(stmt);
+}
+
+void Data::clearReservations()
+{
+    sqlite3_exec(db, "DELETE FROM Reservations;", nullptr, nullptr, nullptr);
+    // restart reservation IDs at 1 (for testing)
+    sqlite3_exec(db, "DELETE FROM sqlite_sequence WHERE name = 'Reservations';", nullptr, nullptr, nullptr);
 }
