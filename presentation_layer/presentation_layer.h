@@ -28,4 +28,7 @@ public:
     void testButtonClickCancelReservation(int reservationID); // cancels a reservation
     void testButtonClickShowReservations(); // shows all reservations in SQL
     void testButtonClickShowCustomerReservations(int customerID); // shows one customer's reservations
+
+    void testButtonClickPayReservation(int reservationID, const string& method, const string& cardNumber); // pays for a reservation
+    void testButtonClickShowPayments(); // shows all payments in SQL
 };

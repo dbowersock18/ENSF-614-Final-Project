@@ -41,6 +41,18 @@ Data::Data()
             "status TEXT NOT NULL DEFAULT 'CONFIRMED'" // CONFIRMED or CANCELLED
             ");";
     sqlite3_exec(db, reservationSql, nullptr, nullptr, nullptr);
+
+    const char* paymentSql =
+            "CREATE TABLE IF NOT EXISTS Payments ("
+            "paymentID INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "reservationID INTEGER NOT NULL UNIQUE REFERENCES Reservations(reservationID)," // one payment per reservation
+            "amount REAL NOT NULL,"
+            "method TEXT NOT NULL," // CREDIT or DEBIT
+            "cardLast4 TEXT NOT NULL," // never store the full card number
+            "paymentDate TEXT NOT NULL,"
+            "status TEXT NOT NULL DEFAULT 'PAID'" // PAID or REFUNDED
+            ");";
+    sqlite3_exec(db, paymentSql, nullptr, nullptr, nullptr);
 }
 
 Data::~Data()
@@ -318,7 +330,7 @@ string Data::getReservationStatus(int reservationID)
     return status;
 }
 
-// Same idea as addReservation: cancel + give the seat back happen together or not at all
+// Same idea as addReservation: cancel + give the seat back + refund happen together or not at all
 bool Data::cancelReservation(int reservationID)
 {
     sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
@@ -349,6 +361,16 @@ bool Data::cancelReservation(int reservationID)
     sqlite3_bind_int(seatStmt, 1, reservationID);
     sqlite3_step(seatStmt);
     sqlite3_finalize(seatStmt);
+
+    // 3. refund the payment if there was one
+    sqlite3_stmt* refundStmt = nullptr;
+    sqlite3_prepare_v2(db,
+        "UPDATE Payments SET status = 'REFUNDED' "
+        "WHERE reservationID = ? AND status = 'PAID';",
+        -1, &refundStmt, nullptr);
+    sqlite3_bind_int(refundStmt, 1, reservationID);
+    sqlite3_step(refundStmt);
+    sqlite3_finalize(refundStmt);
 
     sqlite3_exec(db, "COMMIT;", nullptr, nullptr, nullptr);
     return true;
@@ -415,4 +437,120 @@ void Data::clearReservations()
     sqlite3_exec(db, "DELETE FROM Reservations;", nullptr, nullptr, nullptr);
     // restart reservation IDs at 1 (for testing)
     sqlite3_exec(db, "DELETE FROM sqlite_sequence WHERE name = 'Reservations';", nullptr, nullptr, nullptr);
+}
+
+// ---------------- PAYMENTS ----------------
+
+double Data::getFlightPriceForReservation(int reservationID)
+{
+    const char* sql =
+        "SELECT f.price FROM Reservations r "
+        "JOIN Flights f ON f.flightID = r.flightID "
+        "WHERE r.reservationID = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        return -1;
+    }
+    sqlite3_bind_int(stmt, 1, reservationID);
+    double price = -1;
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        price = sqlite3_column_double(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return price;
+}
+
+string Data::getPaymentStatus(int reservationID)
+{
+    const char* sql = "SELECT status FROM Payments WHERE reservationID = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        return "";
+    }
+    sqlite3_bind_int(stmt, 1, reservationID);
+    string status = "";
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        status = (const char*)sqlite3_column_text(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return status;
+}
+
+double Data::getPaymentAmount(int reservationID)
+{
+    const char* sql = "SELECT amount FROM Payments WHERE reservationID = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        return 0;
+    }
+    sqlite3_bind_int(stmt, 1, reservationID);
+    double amount = 0;
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        amount = sqlite3_column_double(stmt, 0);
+    }
+    sqlite3_finalize(stmt);
+    return amount;
+}
+
+int Data::addPayment(int reservationID, double amount, const string& method, const string& cardLast4, const string& paymentDate)
+{
+    const char* sql =
+        "INSERT INTO Payments (reservationID, amount, method, cardLast4, paymentDate, status) "
+        "VALUES (?, ?, ?, ?, ?, 'PAID');";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        return -1;
+    }
+    sqlite3_bind_int(stmt, 1, reservationID);
+    sqlite3_bind_double(stmt, 2, amount);
+    sqlite3_bind_text(stmt, 3, method.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 4, cardLast4.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 5, paymentDate.c_str(), -1, SQLITE_TRANSIENT);
+
+    int paymentID = -1;
+    if (sqlite3_step(stmt) == SQLITE_DONE)
+    {
+        paymentID = (int)sqlite3_last_insert_rowid(db);
+    }
+    else
+    {
+        cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+    }
+    sqlite3_finalize(stmt);
+    return paymentID;
+}
+
+void Data::showPayments()
+{
+    const char* sql =
+        "SELECT p.paymentID, p.reservationID, "
+        "c.firstName || ' ' || c.lastName AS customer, "
+        "printf('%.2f', p.amount) AS amount, p.method, "
+        "'**** ' || p.cardLast4 AS card, p.paymentDate, p.status "
+        "FROM Payments p "
+        "LEFT JOIN Reservations r ON r.reservationID = p.reservationID "
+        "LEFT JOIN Customers c ON c.customerID = r.customerID "
+        "ORDER BY p.paymentID;";
+    char* errMsg = nullptr;
+
+    if (sqlite3_exec(db, sql, printCallback, nullptr, &errMsg) != SQLITE_OK)
+    {
+        cout << "SQL Error: " << errMsg << endl;
+        sqlite3_free(errMsg);
+    }
+}
+
+void Data::clearPayments()
+{
+    sqlite3_exec(db, "DELETE FROM Payments;", nullptr, nullptr, nullptr);
+    // restart payment IDs at 1 (for testing)
+    sqlite3_exec(db, "DELETE FROM sqlite_sequence WHERE name = 'Payments';", nullptr, nullptr, nullptr);
 }

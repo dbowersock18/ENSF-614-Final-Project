@@ -7,6 +7,7 @@
 class Flight; // forward declaration
 class Customer; // forward declaration
 class Reservation; // forward declaration
+class Payment; // forward declaration
 
 class Business{
 public:
@@ -24,9 +25,13 @@ public:
 
     // Reservation behaviour
     int bookFlight(int customerID, int flightID); // books a seat if customer and flight exist and a seat is free, returns reservationID or -1
-    bool cancelReservation(int reservationID); // cancels a confirmed reservation and frees the seat
+    bool cancelReservation(int reservationID); // cancels a confirmed reservation, frees the seat and refunds any payment
     void showReservations(); // shows all reservations
     void showCustomerReservations(int customerID); // shows one customer's reservations
+
+    // Payment behaviour
+    int payForReservation(int reservationID, const string& method, const string& cardNumber); // charges the flight price, returns paymentID or -1
+    void showPayments(); // shows all payments
 };
 
 class Flight {
@@ -94,6 +99,31 @@ public:
     bool isConfirmed() const;
     // setters
     void cancel(); // sets status to CANCELLED
+};
+
+class Payment {
+private:
+    int paymentID;
+    int reservationID;
+    double amount;
+    string method; // "CREDIT" or "DEBIT"
+    string cardLast4; // only the last 4 digits are ever kept
+    string paymentDate;
+    string status; // "PAID" or "REFUNDED"
+public:
+    // Constructor
+    Payment (int paymentID, int reservationID, double amount, const string& method, const string& cardLast4, const string& paymentDate, const string& status = "PAID");
+    // getters
+    int getPaymentID() const;
+    int getReservationID() const;
+    double getAmount() const;
+    string getMethod() const;
+    string getCardLast4() const;
+    string getPaymentDate() const;
+    string getStatus() const;
+    bool isPaid() const;
+    // setters
+    void refund(); // sets status to REFUNDED
 };
 
 // Thoughts on Business Class

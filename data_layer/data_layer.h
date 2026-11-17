@@ -37,11 +37,19 @@ public:
     int getAvailableSeats(int flightID); // seats left on a flight, -1 if the flight does not exist
     int addReservation(int customerID, int flightID, const string& bookingDate); // inserts reservation AND takes a seat in one transaction, returns new reservationID or -1
     string getReservationStatus(int reservationID); // "CONFIRMED", "CANCELLED", or "" if not found
-    bool cancelReservation(int reservationID); // marks CANCELLED AND gives the seat back in one transaction
+    bool cancelReservation(int reservationID); // marks CANCELLED, gives the seat back AND refunds any payment in one transaction
     int countActiveReservations(int customerID); // number of CONFIRMED reservations a customer has
     void showReservations(); // displays all reservations with customer name and route
     void showReservationsForCustomer(int customerID); // displays one customer's reservations
     void clearReservations(); // clears the reservations table
+
+    // PAYMENTS TABLE
+    double getFlightPriceForReservation(int reservationID); // price of the flight a reservation is for, -1 if not found
+    string getPaymentStatus(int reservationID); // "PAID", "REFUNDED", or "" if the reservation has no payment
+    double getPaymentAmount(int reservationID); // amount paid for a reservation, 0 if none
+    int addPayment(int reservationID, double amount, const string& method, const string& cardLast4, const string& paymentDate); // returns new paymentID or -1
+    void showPayments(); // displays all payments
+    void clearPayments(); // clears the payments table
 };
 
 #endif // DATA_LAYER_HXX

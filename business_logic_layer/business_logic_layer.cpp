@@ -3,6 +3,8 @@ using namespace std;
 
 #include <string>
 #include <ctime>
+#include <cctype>
+#include <iomanip>
 #include "business_logic_layer.h"
 
 void Business::deleteLastEntry(){
@@ -271,12 +273,18 @@ bool Business::cancelReservation(int reservationID)
         cout << "Cancel refused: reservation " << reservationID << " is already cancelled" << endl;
         return false;
     }
+    bool wasPaid = (d.getPaymentStatus(reservationID) == "PAID");
+    double paidAmount = d.getPaymentAmount(reservationID);
     if (!d.cancelReservation(reservationID))
     {
         cout << "Cancel failed" << endl;
         return false;
     }
     cout << "Cancelled reservation " << reservationID << endl;
+    if (wasPaid)
+    {
+        cout << "Refunded $" << fixed << setprecision(2) << paidAmount << endl;
+    }
     return true;
 }
 
@@ -336,4 +344,136 @@ bool Reservation::isConfirmed() const {
 
 void Reservation::cancel() {
     status = "CANCELLED";
+}
+
+// ---------------- PAYMENT ----------------
+
+// card number must be 13-19 digits (spaces and dashes are allowed and ignored)
+static string cleanCardNumber(const string& cardNumber)
+{
+    string digits = "";
+    for (char c : cardNumber)
+    {
+        if (isdigit((unsigned char)c))
+        {
+            digits += c;
+        }
+        else if (c != ' ' && c != '-')
+        {
+            return ""; // letters or other symbols = invalid
+        }
+    }
+    if (digits.length() < 13 || digits.length() > 19)
+    {
+        return "";
+    }
+    return digits;
+}
+
+// Business rules for paying: reservation must exist and be confirmed, can only be paid once,
+// method must be CREDIT or DEBIT, card number must look valid. Amount = flight price.
+int Business::payForReservation(int reservationID, const string& method, const string& cardNumber)
+{
+    string reservationStatus = d.getReservationStatus(reservationID);
+    if (reservationStatus.empty())
+    {
+        cout << "Payment refused: no reservation with ID " << reservationID << endl;
+        return -1;
+    }
+    if (reservationStatus != "CONFIRMED")
+    {
+        cout << "Payment refused: reservation " << reservationID << " is cancelled" << endl;
+        return -1;
+    }
+    if (!d.getPaymentStatus(reservationID).empty())
+    {
+        cout << "Payment refused: reservation " << reservationID << " is already paid" << endl;
+        return -1;
+    }
+    if (method != "CREDIT" && method != "DEBIT")
+    {
+        cout << "Payment refused: method must be CREDIT or DEBIT" << endl;
+        return -1;
+    }
+    string digits = cleanCardNumber(cardNumber);
+    if (digits.empty())
+    {
+        cout << "Payment refused: card number is not valid" << endl;
+        return -1;
+    }
+
+    double amount = d.getFlightPriceForReservation(reservationID);
+    // TODO (Promotion part): apply a discount to amount here
+    string last4 = digits.substr(digits.length() - 4);
+
+    int paymentID = d.addPayment(reservationID, amount, method, last4, todaysDate());
+    if (paymentID < 0)
+    {
+        cout << "Payment failed" << endl;
+        return -1;
+    }
+    cout << "Payment " << paymentID << ": charged $" << fixed << setprecision(2) << amount
+         << " to " << method << " card ending " << last4
+         << " for reservation " << reservationID << endl;
+    return paymentID;
+}
+
+void Business::showPayments()
+{
+    d.showPayments();
+}
+
+// Class Payment specific behaviour
+// Constructor
+Payment::Payment(int paymentID,
+                 int reservationID,
+                 double amount,
+                 const string& method,
+                 const string& cardLast4,
+                 const string& paymentDate,
+                 const string& status)
+                 :paymentID(paymentID),
+                  reservationID(reservationID),
+                  amount(amount),
+                  method(method),
+                  cardLast4(cardLast4),
+                  paymentDate(paymentDate),
+                  status(status)
+                 {}
+
+// setters and getters
+int Payment::getPaymentID() const {
+    return paymentID;
+}
+
+int Payment::getReservationID() const {
+    return reservationID;
+}
+
+double Payment::getAmount() const {
+    return amount;
+}
+
+std::string Payment::getMethod() const {
+    return method;
+}
+
+std::string Payment::getCardLast4() const {
+    return cardLast4;
+}
+
+std::string Payment::getPaymentDate() const {
+    return paymentDate;
+}
+
+std::string Payment::getStatus() const {
+    return status;
+}
+
+bool Payment::isPaid() const {
+    return status == "PAID";
+}
+
+void Payment::refund() {
+    status = "REFUNDED";
 }

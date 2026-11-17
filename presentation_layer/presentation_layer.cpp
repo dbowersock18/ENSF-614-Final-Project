@@ -57,3 +57,11 @@ void Presentation::testButtonClickShowReservations(){
 void Presentation::testButtonClickShowCustomerReservations(int customerID){
     b.showCustomerReservations(customerID);
 }
+
+void Presentation::testButtonClickPayReservation(int reservationID, const string& method, const string& cardNumber){
+    b.payForReservation(reservationID, method, cardNumber);
+}
+
+void Presentation::testButtonClickShowPayments(){
+    b.showPayments();
+}

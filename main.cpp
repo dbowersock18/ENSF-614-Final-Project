@@ -11,7 +11,8 @@ int main() {
     cout << "Hello, World!" << endl;
     // Call to presentation layer
     Presentation p;
-    p.b.d.clearReservations(); // reservations point at flights/customers, so clear them first
+    p.b.d.clearPayments(); // payments point at reservations, so clear them first
+    p.b.d.clearReservations(); // reservations point at flights/customers, so clear them next
     p.b.d.clearFlights(); // clears flight from the database for testing purposes
     p.testButtonClickAddFlight(001,"WestJet","Calgary","Edmonton","2026/11/06",400,100);
     p.testButtonClickAddFlight(002,"WestJet","Edmonton","Calgary","2026/11/07",100,50);
@@ -43,6 +44,19 @@ int main() {
     p.testButtonClickCancelReservation(77); // refused: no such reservation
     p.testButtonClickShowCustomerReservations(1);
     p.testButtonClickShowFlights();       // flight 3 back to 1 seat, flight 1 down to 99
+
+    // Payment tests
+    p.testButtonClickPayReservation(2, "CREDIT", "4111 1111 1111 1111"); // ok: $400 for flight 1
+    p.testButtonClickPayReservation(2, "CREDIT", "4111111111111111");    // refused: already paid
+    p.testButtonClickPayReservation(1, "CREDIT", "4111111111111111");    // refused: reservation cancelled
+    p.testButtonClickPayReservation(99, "CREDIT", "4111111111111111");   // refused: no such reservation
+    p.testButtonClickBookFlight(1, 3);                                   // reservation 3 on flight 3
+    p.testButtonClickPayReservation(3, "BITCOIN", "4111111111111111");   // refused: bad method
+    p.testButtonClickPayReservation(3, "DEBIT", "1234");                 // refused: bad card number
+    p.testButtonClickPayReservation(3, "DEBIT", "5500-0000-0000-0004");  // ok: $250
+    p.testButtonClickShowPayments();
+    p.testButtonClickCancelReservation(3); // cancels, frees the seat and refunds $250
+    p.testButtonClickShowPayments();       // payment 2 now REFUNDED
     return 0;
 }
 
