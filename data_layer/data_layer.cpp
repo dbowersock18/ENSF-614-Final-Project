@@ -53,6 +53,24 @@ Data::Data()
             "status TEXT NOT NULL DEFAULT 'PAID'" // PAID or REFUNDED
             ");";
     sqlite3_exec(db, paymentSql, nullptr, nullptr, nullptr);
+
+    // Promotion columns on Payments. ALTER fails harmlessly if the column already exists
+    // (this upgrades a market.db that was created before promotions existed)
+    sqlite3_exec(db, "ALTER TABLE Payments ADD COLUMN promoCode TEXT;", nullptr, nullptr, nullptr);
+    sqlite3_exec(db, "ALTER TABLE Payments ADD COLUMN discount REAL NOT NULL DEFAULT 0;", nullptr, nullptr, nullptr);
+
+    const char* promotionSql =
+            "CREATE TABLE IF NOT EXISTS Promotions ("
+            "code TEXT PRIMARY KEY," // e.g. SAVE10 (always stored uppercase)
+            "description TEXT,"
+            "discountType TEXT NOT NULL," // PERCENT or FIXED
+            "discountValue REAL NOT NULL," // 10 = 10% off, or $10 off
+            "expiryDate TEXT NOT NULL," // YYYY/MM/DD, last day the code works
+            "maxUses INTEGER NOT NULL,"
+            "timesUsed INTEGER NOT NULL DEFAULT 0,"
+            "active INTEGER NOT NULL DEFAULT 1" // 1 = active, 0 = deactivated
+            ");";
+    sqlite3_exec(db, promotionSql, nullptr, nullptr, nullptr);
 }
 
 Data::~Data()
@@ -362,7 +380,18 @@ bool Data::cancelReservation(int reservationID)
     sqlite3_step(seatStmt);
     sqlite3_finalize(seatStmt);
 
-    // 3. refund the payment if there was one
+    // 3. give back the promo code use, if the payment used one (must run before the refund)
+    sqlite3_stmt* promoStmt = nullptr;
+    sqlite3_prepare_v2(db,
+        "UPDATE Promotions SET timesUsed = timesUsed - 1 "
+        "WHERE code = (SELECT promoCode FROM Payments WHERE reservationID = ? AND status = 'PAID') "
+        "AND timesUsed > 0;",
+        -1, &promoStmt, nullptr);
+    sqlite3_bind_int(promoStmt, 1, reservationID);
+    sqlite3_step(promoStmt);
+    sqlite3_finalize(promoStmt);
+
+    // 4. refund the payment if there was one
     sqlite3_stmt* refundStmt = nullptr;
     sqlite3_prepare_v2(db,
         "UPDATE Payments SET status = 'REFUNDED' "
@@ -498,15 +527,43 @@ double Data::getPaymentAmount(int reservationID)
     return amount;
 }
 
-int Data::addPayment(int reservationID, double amount, const string& method, const string& cardLast4, const string& paymentDate)
+/*
+If a promo code is used, counting the use and inserting the payment happen in one transaction.
+The use only counts if timesUsed < maxUses, so a code can't be used more times than allowed.
+*/
+int Data::addPayment(int reservationID, double amount, const string& method, const string& cardLast4, const string& paymentDate,
+                     const string& promoCode, double discount)
 {
+    sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
+
+    // 1. count the promo code use (if one was given)
+    if (!promoCode.empty())
+    {
+        sqlite3_stmt* promoStmt = nullptr;
+        sqlite3_prepare_v2(db,
+            "UPDATE Promotions SET timesUsed = timesUsed + 1 "
+            "WHERE code = ? AND active = 1 AND timesUsed < maxUses;",
+            -1, &promoStmt, nullptr);
+        sqlite3_bind_text(promoStmt, 1, promoCode.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_step(promoStmt);
+        sqlite3_finalize(promoStmt);
+
+        if (sqlite3_changes(db) != 1) // code ran out of uses or was deactivated
+        {
+            sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+            return -1;
+        }
+    }
+
+    // 2. insert the payment
     const char* sql =
-        "INSERT INTO Payments (reservationID, amount, method, cardLast4, paymentDate, status) "
-        "VALUES (?, ?, ?, ?, ?, 'PAID');";
+        "INSERT INTO Payments (reservationID, amount, method, cardLast4, paymentDate, status, promoCode, discount) "
+        "VALUES (?, ?, ?, ?, ?, 'PAID', ?, ?);";
     sqlite3_stmt* stmt = nullptr;
     if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
     {
         cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
         return -1;
     }
     sqlite3_bind_int(stmt, 1, reservationID);
@@ -514,6 +571,15 @@ int Data::addPayment(int reservationID, double amount, const string& method, con
     sqlite3_bind_text(stmt, 3, method.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(stmt, 4, cardLast4.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(stmt, 5, paymentDate.c_str(), -1, SQLITE_TRANSIENT);
+    if (promoCode.empty())
+    {
+        sqlite3_bind_null(stmt, 6);
+    }
+    else
+    {
+        sqlite3_bind_text(stmt, 6, promoCode.c_str(), -1, SQLITE_TRANSIENT);
+    }
+    sqlite3_bind_double(stmt, 7, discount);
 
     int paymentID = -1;
     if (sqlite3_step(stmt) == SQLITE_DONE)
@@ -525,6 +591,8 @@ int Data::addPayment(int reservationID, double amount, const string& method, con
         cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
     }
     sqlite3_finalize(stmt);
+
+    sqlite3_exec(db, paymentID > 0 ? "COMMIT;" : "ROLLBACK;", nullptr, nullptr, nullptr);
     return paymentID;
 }
 
@@ -533,7 +601,9 @@ void Data::showPayments()
     const char* sql =
         "SELECT p.paymentID, p.reservationID, "
         "c.firstName || ' ' || c.lastName AS customer, "
-        "printf('%.2f', p.amount) AS amount, p.method, "
+        "printf('%.2f', p.amount) AS amount, "
+        "COALESCE(p.promoCode, '-') AS promoCode, printf('%.2f', p.discount) AS discount, "
+        "p.method, "
         "'**** ' || p.cardLast4 AS card, p.paymentDate, p.status "
         "FROM Payments p "
         "LEFT JOIN Reservations r ON r.reservationID = p.reservationID "
@@ -553,4 +623,102 @@ void Data::clearPayments()
     sqlite3_exec(db, "DELETE FROM Payments;", nullptr, nullptr, nullptr);
     // restart payment IDs at 1 (for testing)
     sqlite3_exec(db, "DELETE FROM sqlite_sequence WHERE name = 'Payments';", nullptr, nullptr, nullptr);
+}
+
+// ---------------- PROMOTIONS ----------------
+
+bool Data::addPromotion(const string& code, const string& description, const string& discountType,
+                        double discountValue, const string& expiryDate, int maxUses)
+{
+    const char* sql =
+        "INSERT INTO Promotions (code, description, discountType, discountValue, expiryDate, maxUses, timesUsed, active) "
+        "VALUES (?, ?, ?, ?, ?, ?, 0, 1);";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        return false;
+    }
+    sqlite3_bind_text(stmt, 1, code.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, description.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, discountType.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_double(stmt, 4, discountValue);
+    sqlite3_bind_text(stmt, 5, expiryDate.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 6, maxUses);
+
+    bool ok = (sqlite3_step(stmt) == SQLITE_DONE);
+    if (!ok)
+    {
+        cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+    }
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool Data::getPromotion(const string& code, string& description, string& discountType, double& discountValue,
+                        string& expiryDate, int& maxUses, int& timesUsed, bool& active)
+{
+    const char* sql =
+        "SELECT description, discountType, discountValue, expiryDate, maxUses, timesUsed, active "
+        "FROM Promotions WHERE code = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        return false;
+    }
+    sqlite3_bind_text(stmt, 1, code.c_str(), -1, SQLITE_TRANSIENT);
+
+    bool found = false;
+    if (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        const unsigned char* desc = sqlite3_column_text(stmt, 0);
+        description = desc ? (const char*)desc : "";
+        discountType = (const char*)sqlite3_column_text(stmt, 1);
+        discountValue = sqlite3_column_double(stmt, 2);
+        expiryDate = (const char*)sqlite3_column_text(stmt, 3);
+        maxUses = sqlite3_column_int(stmt, 4);
+        timesUsed = sqlite3_column_int(stmt, 5);
+        active = sqlite3_column_int(stmt, 6) == 1;
+        found = true;
+    }
+    sqlite3_finalize(stmt);
+    return found;
+}
+
+bool Data::deactivatePromotion(const string& code)
+{
+    const char* sql = "UPDATE Promotions SET active = 0 WHERE code = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        return false;
+    }
+    sqlite3_bind_text(stmt, 1, code.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    return sqlite3_changes(db) == 1;
+}
+
+void Data::showPromotions()
+{
+    const char* sql =
+        "SELECT code, description, discountType, "
+        "CASE discountType WHEN 'PERCENT' THEN printf('%g%% off', discountValue) "
+        "ELSE printf('$%.2f off', discountValue) END AS discount, "
+        "expiryDate, timesUsed || ' / ' || maxUses AS used, "
+        "CASE active WHEN 1 THEN 'ACTIVE' ELSE 'INACTIVE' END AS status "
+        "FROM Promotions ORDER BY code;";
+    char* errMsg = nullptr;
+
+    if (sqlite3_exec(db, sql, printCallback, nullptr, &errMsg) != SQLITE_OK)
+    {
+        cout << "SQL Error: " << errMsg << endl;
+        sqlite3_free(errMsg);
+    }
+}
+
+void Data::clearPromotions()
+{
+    sqlite3_exec(db, "DELETE FROM Promotions;", nullptr, nullptr, nullptr);
 }

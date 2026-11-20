@@ -8,6 +8,7 @@ class Flight; // forward declaration
 class Customer; // forward declaration
 class Reservation; // forward declaration
 class Payment; // forward declaration
+class Promotion; // forward declaration
 
 class Business{
 public:
@@ -30,8 +31,14 @@ public:
     void showCustomerReservations(int customerID); // shows one customer's reservations
 
     // Payment behaviour
-    int payForReservation(int reservationID, const string& method, const string& cardNumber); // charges the flight price, returns paymentID or -1
+    int payForReservation(int reservationID, const string& method, const string& cardNumber, const string& promoCode = ""); // charges the flight price (minus any promo discount), returns paymentID or -1
     void showPayments(); // shows all payments
+
+    // Promotion behaviour
+    bool addPromotion(const string& code, const string& description, const string& discountType,
+                      double discountValue, const string& expiryDate, int maxUses); // validates then adds a promo code, returns false if rejected
+    bool deactivatePromotion(const string& code); // stops a promo code from being used
+    void showPromotions(); // shows all promotions
 };
 
 class Flight {
@@ -124,6 +131,37 @@ public:
     bool isPaid() const;
     // setters
     void refund(); // sets status to REFUNDED
+};
+
+class Promotion {
+private:
+    string code;
+    string description;
+    string discountType; // "PERCENT" or "FIXED"
+    double discountValue; // 10 = 10% off (PERCENT) or $10 off (FIXED)
+    string expiryDate; // YYYY/MM/DD, last day the code works
+    int maxUses;
+    int timesUsed;
+    bool active;
+public:
+    // Constructor
+    Promotion (const string& code, const string& description, const string& discountType, double discountValue,
+               const string& expiryDate, int maxUses, int timesUsed = 0, bool active = true);
+    // getters
+    string getCode() const;
+    string getDescription() const;
+    string getDiscountType() const;
+    double getDiscountValue() const;
+    string getExpiryDate() const;
+    int getMaxUses() const;
+    int getTimesUsed() const;
+    bool isActive() const;
+    // promotion rules
+    bool isExpired(const string& today) const; // true if today is after the expiry date
+    bool hasUsesLeft() const; // true if timesUsed < maxUses
+    double discountFor(double price) const; // dollars off this price (never more than the price)
+    // setters
+    void deactivate(); // sets active to false
 };
 
 // Thoughts on Business Class

@@ -370,9 +370,21 @@ static string cleanCardNumber(const string& cardNumber)
     return digits;
 }
 
+// promo codes are case-insensitive: "save10" and "SAVE10" are the same code
+static string toUpper(const string& text)
+{
+    string result = text;
+    for (char& c : result)
+    {
+        c = (char)toupper((unsigned char)c);
+    }
+    return result;
+}
+
 // Business rules for paying: reservation must exist and be confirmed, can only be paid once,
-// method must be CREDIT or DEBIT, card number must look valid. Amount = flight price.
-int Business::payForReservation(int reservationID, const string& method, const string& cardNumber)
+// method must be CREDIT or DEBIT, card number must look valid.
+// Amount = flight price, minus the promo discount if a valid promo code is given.
+int Business::payForReservation(int reservationID, const string& method, const string& cardNumber, const string& promoCode)
 {
     string reservationStatus = d.getReservationStatus(reservationID);
     if (reservationStatus.empty())
@@ -402,18 +414,56 @@ int Business::payForReservation(int reservationID, const string& method, const s
         return -1;
     }
 
-    double amount = d.getFlightPriceForReservation(reservationID);
-    // TODO (Promotion part): apply a discount to amount here
+    double price = d.getFlightPriceForReservation(reservationID);
+    double discount = 0;
+    string code = toUpper(promoCode);
+
+    // a promo code that can't be used refuses the payment, rather than silently charging full price
+    if (!code.empty())
+    {
+        string description, discountType, expiryDate;
+        double discountValue;
+        int maxUses, timesUsed;
+        bool active;
+        if (!d.getPromotion(code, description, discountType, discountValue, expiryDate, maxUses, timesUsed, active))
+        {
+            cout << "Payment refused: promo code " << code << " does not exist" << endl;
+            return -1;
+        }
+        Promotion promo(code, description, discountType, discountValue, expiryDate, maxUses, timesUsed, active);
+        if (!promo.isActive())
+        {
+            cout << "Payment refused: promo code " << code << " is no longer active" << endl;
+            return -1;
+        }
+        if (promo.isExpired(todaysDate()))
+        {
+            cout << "Payment refused: promo code " << code << " expired on " << promo.getExpiryDate() << endl;
+            return -1;
+        }
+        if (!promo.hasUsesLeft())
+        {
+            cout << "Payment refused: promo code " << code << " has been fully used" << endl;
+            return -1;
+        }
+        discount = promo.discountFor(price);
+    }
+
+    double amount = price - discount;
     string last4 = digits.substr(digits.length() - 4);
 
-    int paymentID = d.addPayment(reservationID, amount, method, last4, todaysDate());
+    int paymentID = d.addPayment(reservationID, amount, method, last4, todaysDate(), code, discount);
     if (paymentID < 0)
     {
         cout << "Payment failed" << endl;
         return -1;
     }
-    cout << "Payment " << paymentID << ": charged $" << fixed << setprecision(2) << amount
-         << " to " << method << " card ending " << last4
+    cout << "Payment " << paymentID << ": charged $" << fixed << setprecision(2) << amount;
+    if (discount > 0)
+    {
+        cout << " ($" << price << " - $" << discount << " with " << code << ")";
+    }
+    cout << " to " << method << " card ending " << last4
          << " for reservation " << reservationID << endl;
     return paymentID;
 }
@@ -476,4 +526,176 @@ bool Payment::isPaid() const {
 
 void Payment::refund() {
     status = "REFUNDED";
+}
+
+// ---------------- PROMOTION ----------------
+
+// date must look like YYYY/MM/DD with a real month (01-12) and day (01-31)
+static bool isValidDate(const string& date)
+{
+    if (date.length() != 10 || date[4] != '/' || date[7] != '/')
+    {
+        return false;
+    }
+    for (int i : {0, 1, 2, 3, 5, 6, 8, 9})
+    {
+        if (!isdigit((unsigned char)date[i]))
+        {
+            return false;
+        }
+    }
+    int month = stoi(date.substr(5, 2));
+    int day = stoi(date.substr(8, 2));
+    return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+}
+
+// Business rules for creating a promo code
+bool Business::addPromotion(const string& code, const string& description, const string& discountType,
+                            double discountValue, const string& expiryDate, int maxUses)
+{
+    string upperCode = toUpper(code);
+    string upperType = toUpper(discountType);
+    string dummyDesc, dummyType, dummyExpiry;
+    double dummyValue;
+    int dummyMax, dummyUsed;
+    bool dummyActive;
+
+    if (upperCode.empty())
+    {
+        cout << "Promotion not added: code is required" << endl;
+        return false;
+    }
+    if (upperType != "PERCENT" && upperType != "FIXED")
+    {
+        cout << "Promotion " << upperCode << " not added: type must be PERCENT or FIXED" << endl;
+        return false;
+    }
+    if (discountValue <= 0 || (upperType == "PERCENT" && discountValue > 100))
+    {
+        cout << "Promotion " << upperCode << " not added: discount must be above 0 (and at most 100 for PERCENT)" << endl;
+        return false;
+    }
+    if (!isValidDate(expiryDate))
+    {
+        cout << "Promotion " << upperCode << " not added: expiry date must be YYYY/MM/DD" << endl;
+        return false;
+    }
+    if (expiryDate < todaysDate()) // YYYY/MM/DD strings sort the same way as dates
+    {
+        cout << "Promotion " << upperCode << " not added: expiry date " << expiryDate << " is in the past" << endl;
+        return false;
+    }
+    if (maxUses <= 0)
+    {
+        cout << "Promotion " << upperCode << " not added: max uses must be at least 1" << endl;
+        return false;
+    }
+    if (d.getPromotion(upperCode, dummyDesc, dummyType, dummyValue, dummyExpiry, dummyMax, dummyUsed, dummyActive))
+    {
+        cout << "Promotion not added: code " << upperCode << " already exists" << endl;
+        return false;
+    }
+    if (!d.addPromotion(upperCode, description, upperType, discountValue, expiryDate, maxUses))
+    {
+        cout << "Promotion not added" << endl;
+        return false;
+    }
+    cout << "Added promotion " << upperCode << endl;
+    return true;
+}
+
+bool Business::deactivatePromotion(const string& code)
+{
+    string upperCode = toUpper(code);
+    if (!d.deactivatePromotion(upperCode))
+    {
+        cout << "No promotion with code " << upperCode << endl;
+        return false;
+    }
+    cout << "Deactivated promotion " << upperCode << endl;
+    return true;
+}
+
+void Business::showPromotions()
+{
+    d.showPromotions();
+}
+
+// Class Promotion specific behaviour
+// Constructor
+Promotion::Promotion(const string& code,
+                     const string& description,
+                     const string& discountType,
+                     double discountValue,
+                     const string& expiryDate,
+                     int maxUses,
+                     int timesUsed,
+                     bool active)
+                     :code(code),
+                      description(description),
+                      discountType(discountType),
+                      discountValue(discountValue),
+                      expiryDate(expiryDate),
+                      maxUses(maxUses),
+                      timesUsed(timesUsed),
+                      active(active)
+                     {}
+
+// setters and getters
+std::string Promotion::getCode() const {
+    return code;
+}
+
+std::string Promotion::getDescription() const {
+    return description;
+}
+
+std::string Promotion::getDiscountType() const {
+    return discountType;
+}
+
+double Promotion::getDiscountValue() const {
+    return discountValue;
+}
+
+std::string Promotion::getExpiryDate() const {
+    return expiryDate;
+}
+
+int Promotion::getMaxUses() const {
+    return maxUses;
+}
+
+int Promotion::getTimesUsed() const {
+    return timesUsed;
+}
+
+bool Promotion::isActive() const {
+    return active;
+}
+
+bool Promotion::isExpired(const string& today) const {
+    return today > expiryDate; // the code still works ON the expiry date
+}
+
+bool Promotion::hasUsesLeft() const {
+    return timesUsed < maxUses;
+}
+
+double Promotion::discountFor(double price) const {
+    double discount;
+    if (discountType == "PERCENT")
+    {
+        discount = price * discountValue / 100.0;
+        discount = (long long)(discount * 100 + 0.5) / 100.0; // round to the nearest cent
+    }
+    else
+    {
+        discount = discountValue;
+    }
+    return discount > price ? price : discount; // never discount below $0
+}
+
+void Promotion::deactivate() {
+    active = false;
 }

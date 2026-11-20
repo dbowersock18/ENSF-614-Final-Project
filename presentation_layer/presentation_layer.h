@@ -31,4 +31,15 @@ public:
 
     void testButtonClickPayReservation(int reservationID, const string& method, const string& cardNumber); // pays for a reservation
     void testButtonClickShowPayments(); // shows all payments in SQL
+
+    void testButtonClickPayReservationWithPromo(int reservationID, const string& method, const string& cardNumber, const string& promoCode); // pays with a promo code
+    void testButtonClickAddPromotion(
+        const string& code,
+        const string& description,
+        const string& discountType,
+        double discountValue,
+        const string& expiryDate,
+        int maxUses); // adds a promo code
+    void testButtonClickDeactivatePromotion(const string& code); // turns a promo code off
+    void testButtonClickShowPromotions(); // shows all promotions in SQL
 };

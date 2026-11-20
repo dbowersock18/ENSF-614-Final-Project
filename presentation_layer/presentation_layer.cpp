@@ -65,3 +65,26 @@ void Presentation::testButtonClickPayReservation(int reservationID, const string
 void Presentation::testButtonClickShowPayments(){
     b.showPayments();
 }
+
+void Presentation::testButtonClickPayReservationWithPromo(int reservationID, const string& method, const string& cardNumber, const string& promoCode){
+    b.payForReservation(reservationID, method, cardNumber, promoCode);
+}
+
+void Presentation::testButtonClickAddPromotion(
+    const string& code,
+    const string& description,
+    const string& discountType,
+    double discountValue,
+    const string& expiryDate,
+    int maxUses)
+{
+    b.addPromotion(code, description, discountType, discountValue, expiryDate, maxUses);
+}
+
+void Presentation::testButtonClickDeactivatePromotion(const string& code){
+    b.deactivatePromotion(code);
+}
+
+void Presentation::testButtonClickShowPromotions(){
+    b.showPromotions();
+}

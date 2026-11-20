@@ -47,9 +47,19 @@ public:
     double getFlightPriceForReservation(int reservationID); // price of the flight a reservation is for, -1 if not found
     string getPaymentStatus(int reservationID); // "PAID", "REFUNDED", or "" if the reservation has no payment
     double getPaymentAmount(int reservationID); // amount paid for a reservation, 0 if none
-    int addPayment(int reservationID, double amount, const string& method, const string& cardLast4, const string& paymentDate); // returns new paymentID or -1
+    int addPayment(int reservationID, double amount, const string& method, const string& cardLast4, const string& paymentDate,
+                   const string& promoCode = "", double discount = 0); // counts the promo use AND inserts the payment in one transaction, returns new paymentID or -1
     void showPayments(); // displays all payments
     void clearPayments(); // clears the payments table
+
+    // PROMOTIONS TABLE
+    bool addPromotion(const string& code, const string& description, const string& discountType,
+                      double discountValue, const string& expiryDate, int maxUses); // returns false if insert failed
+    bool getPromotion(const string& code, string& description, string& discountType, double& discountValue,
+                      string& expiryDate, int& maxUses, int& timesUsed, bool& active); // fills the out-params, returns false if code not found
+    bool deactivatePromotion(const string& code); // sets active = 0, returns false if code not found
+    void showPromotions(); // displays all promotions
+    void clearPromotions(); // clears the promotions table
 };
 
 #endif // DATA_LAYER_HXX

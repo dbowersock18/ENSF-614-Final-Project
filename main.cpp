@@ -13,6 +13,7 @@ int main() {
     Presentation p;
     p.b.d.clearPayments(); // payments point at reservations, so clear them first
     p.b.d.clearReservations(); // reservations point at flights/customers, so clear them next
+    p.b.d.clearPromotions(); // clears promo codes for testing purposes
     p.b.d.clearFlights(); // clears flight from the database for testing purposes
     p.testButtonClickAddFlight(001,"WestJet","Calgary","Edmonton","2026/11/06",400,100);
     p.testButtonClickAddFlight(002,"WestJet","Edmonton","Calgary","2026/11/07",100,50);
@@ -57,6 +58,28 @@ int main() {
     p.testButtonClickShowPayments();
     p.testButtonClickCancelReservation(3); // cancels, frees the seat and refunds $250
     p.testButtonClickShowPayments();       // payment 2 now REFUNDED
+
+    // Promotion tests
+    p.testButtonClickAddPromotion("SAVE10", "10% off any flight", "PERCENT", 10, "2027/12/31", 100); // ok
+    p.testButtonClickAddPromotion("FIFTY", "$50 off, one use only", "FIXED", 50, "2027/06/30", 1);   // ok
+    p.testButtonClickAddPromotion("SPRING", "Spring sale", "PERCENT", 15, "2027/04/30", 5);          // ok (deactivated below)
+    p.testButtonClickAddPromotion("OLD", "Expired sale", "PERCENT", 20, "2025/01/01", 5);            // refused: expiry in the past
+    p.testButtonClickAddPromotion("HUGE", "Too generous", "PERCENT", 150, "2027/01/01", 5);          // refused: over 100%
+    p.testButtonClickAddPromotion("save10", "Duplicate", "PERCENT", 5, "2027/01/01", 5);             // refused: SAVE10 already exists
+    p.testButtonClickDeactivatePromotion("SPRING");
+    p.testButtonClickShowPromotions();
+
+    p.testButtonClickBookFlight(1, 3);                                                     // reservation 4 on flight 3 ($250)
+    p.testButtonClickPayReservationWithPromo(4, "CREDIT", "4111111111111111", "NOPE");     // refused: unknown code
+    p.testButtonClickPayReservationWithPromo(4, "CREDIT", "4111111111111111", "SPRING");   // refused: deactivated
+    p.testButtonClickPayReservationWithPromo(4, "CREDIT", "4111111111111111", "FIFTY");    // ok: $250 - $50 = $200
+    p.testButtonClickBookFlight(1, 1);                                                     // reservation 5 on flight 1 ($400)
+    p.testButtonClickPayReservationWithPromo(5, "CREDIT", "4111111111111111", "FIFTY");    // refused: FIFTY fully used
+    p.testButtonClickPayReservationWithPromo(5, "DEBIT", "5500000000000004", "save10");    // ok: $400 - $40 = $360 (code is case-insensitive)
+    p.testButtonClickShowPayments();
+    p.testButtonClickShowPromotions();     // FIFTY 1 / 1, SAVE10 1 / 100
+    p.testButtonClickCancelReservation(4); // refunds $200 and gives the FIFTY use back
+    p.testButtonClickShowPromotions();     // FIFTY back to 0 / 1
     return 0;
 }
 
