@@ -2,3 +2,5 @@
 data_layer/614DB.session.sql
 .vscode/c_cpp_properties.json
 .vscode/settings.json
+build/
+.history/
