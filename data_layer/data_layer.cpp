@@ -140,6 +140,151 @@ void Data::showFlights()
     }
 }
 
+vector<FlightRecord> Data::searchFlights(
+    const string& origin,
+    const string& destination,
+    const string& date,
+    const string& airline)
+{
+    vector<FlightRecord> flights;
+
+    const char* sql =
+        "SELECT flightID, airline, origin, destination, date, "
+        "price, totalSeats, availableSeats "
+        "FROM Flights "
+        "WHERE (? = '' OR origin = ?) "
+        "AND (? = '' OR destination = ?) "
+        "AND (? = '' OR date = ?) "
+        "AND (? = '' OR airline = ?) "
+        "ORDER BY date, flightID;";
+
+    sqlite3_stmt* stmt = nullptr;
+
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        return flights;
+    }
+
+
+    // Origin
+    sqlite3_bind_text(
+        stmt,
+        1,
+        origin.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+    sqlite3_bind_text(
+        stmt,
+        2,
+        origin.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+
+    // Destination
+    sqlite3_bind_text(
+        stmt,
+        3,
+        destination.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+    sqlite3_bind_text(
+        stmt,
+        4,
+        destination.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+
+    // Date
+    sqlite3_bind_text(
+        stmt,
+        5,
+        date.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+    sqlite3_bind_text(
+        stmt,
+        6,
+        date.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+
+    // Airline
+    sqlite3_bind_text(
+        stmt,
+        7,
+        airline.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+    sqlite3_bind_text(
+        stmt,
+        8,
+        airline.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+
+    // Read every matching row
+    while (sqlite3_step(stmt) == SQLITE_ROW)
+    {
+        FlightRecord flight;
+
+        flight.flightID =
+            sqlite3_column_int(stmt, 0);
+
+        flight.airline =
+            reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt, 1)
+            );
+
+        flight.origin =
+            reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt, 2)
+            );
+
+        flight.destination =
+            reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt, 3)
+            );
+
+        flight.date =
+            reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt, 4)
+            );
+
+        flight.price =
+            sqlite3_column_double(stmt, 5);
+
+        flight.totalSeats =
+            sqlite3_column_int(stmt, 6);
+
+        flight.availableSeats =
+            sqlite3_column_int(stmt, 7);
+
+        flights.push_back(flight);
+    }
+
+
+    sqlite3_finalize(stmt);
+
+    return flights;
+}
+
 void Data::deleteLastFlight()
 {
     const char* sql =

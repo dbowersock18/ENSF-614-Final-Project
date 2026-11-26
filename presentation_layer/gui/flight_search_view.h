@@ -9,12 +9,14 @@
 
 #include "business_logic_layer.h"
 
+
 class FlightSearchView : public QWidget
 {
 public:
     FlightSearchView(Business &business);
 
-    // Returns the selected flight, or nullptr if no valid flight is selected
+    // Returns the selected flight.
+    // Returns nullptr if no flight is selected or the flight is full.
     Flight *selectedFlight();
 
     QPushButton *selectButton;
@@ -30,13 +32,15 @@ private:
 
     QTableWidget *resultsTable;
 
+    // Stores the current flights displayed in the table.
     std::vector<Flight> results;
 
-    // Searches the temporary sample flight data
+    // Searches the database using the values entered by the user.
     void submitSearch();
 
-    // Displays the provided flights in the results table
+    // Displays a vector of flights in the results table.
     void displayFlights(const std::vector<Flight>& flights);
 };
+
 
 #endif
