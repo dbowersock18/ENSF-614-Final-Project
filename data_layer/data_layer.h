@@ -8,7 +8,6 @@
 using std::string;
 using std::vector;
 
-
 // Simple structure used to transfer flight information
 // from the data layer to the business layer.
 struct FlightRecord
@@ -23,70 +22,78 @@ struct FlightRecord
     int availableSeats;
 };
 
+struct ReservationRecord
+{
+    int reservationID;
+    int customerID;
+    int flightID;
 
-class Data {
+    string airline;
+    string origin;
+    string destination;
+    string flightDate;
+
+    string bookingDate;
+    string status;
+};
+
+class Data
+{
 public:
-    Data(); // constructor
+    Data();  // constructor
     ~Data(); // destructor
 
-    sqlite3* db; // creation of sqlite3 database
+    sqlite3 *db; // creation of sqlite3 database
 
     // FLIGHTS TABLE
     void addFlight(
         int flightID,
-        const string& airline,
-        const string& origin,
-        const string& destination,
-        const string& date,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
         double price,
         int totalSeats,
-        int availableSeats
-    );
+        int availableSeats);
 
     bool updateFlight(
         int flightID,
-        const string& airline,
-        const string& origin,
-        const string& destination,
-        const string& date,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
         double price,
-        int totalSeats
-    );
+        int totalSeats);
 
-bool deleteFlight(int flightID);
-
+    bool deleteFlight(int flightID);
 
     void showFlights(); // displays all flights in the database
 
     // Searches flights in the database.
     // Empty strings mean that filter is ignored.
     vector<FlightRecord> searchFlights(
-        const string& origin,
-        const string& destination,
-        const string& date,
-        const string& airline
-    );
+        const string &origin,
+        const string &destination,
+        const string &date,
+        const string &airline);
 
     void deleteLastFlight(); // deletes the last flight in the database
-    void clearFlights(); // clears the database
-
+    void clearFlights();     // clears the database
 
     // CUSTOMERS TABLE
     bool addCustomer(
         int customerID,
-        const string& firstName,
-        const string& lastName,
-        const string& email,
-        const string& phone
-    );
+        const string &firstName,
+        const string &lastName,
+        const string &email,
+        const string &phone);
 
-        bool updateCustomer(
+    bool updateCustomer(
         int customerID,
-        const string& firstName,
-        const string& lastName,
-        const string& email,
-        const string& phone
-    );
+        const string &firstName,
+        const string &lastName,
+        const string &email,
+        const string &phone);
 
     void showCustomers();
 
@@ -96,15 +103,16 @@ bool deleteFlight(int flightID);
 
     void clearCustomers();
 
-
     // RESERVATIONS TABLE
     int getAvailableSeats(int flightID);
 
     int addReservation(
         int customerID,
         int flightID,
-        const string& bookingDate
-    );
+        const string &bookingDate);
+        
+    vector<ReservationRecord> getReservationsForCustomer(
+        int customerID);
 
     string getReservationStatus(int reservationID);
 
@@ -118,7 +126,6 @@ bool deleteFlight(int flightID);
 
     void clearReservations();
 
-
     // PAYMENTS TABLE
     double getFlightPriceForReservation(int reservationID);
 
@@ -129,40 +136,36 @@ bool deleteFlight(int flightID);
     int addPayment(
         int reservationID,
         double amount,
-        const string& method,
-        const string& cardLast4,
-        const string& paymentDate,
-        const string& promoCode = "",
-        double discount = 0
-    );
+        const string &method,
+        const string &cardLast4,
+        const string &paymentDate,
+        const string &promoCode = "",
+        double discount = 0);
 
     void showPayments();
 
     void clearPayments();
 
-
     // PROMOTIONS TABLE
     bool addPromotion(
-        const string& code,
-        const string& description,
-        const string& discountType,
+        const string &code,
+        const string &description,
+        const string &discountType,
         double discountValue,
-        const string& expiryDate,
-        int maxUses
-    );
+        const string &expiryDate,
+        int maxUses);
 
     bool getPromotion(
-        const string& code,
-        string& description,
-        string& discountType,
-        double& discountValue,
-        string& expiryDate,
-        int& maxUses,
-        int& timesUsed,
-        bool& active
-    );
+        const string &code,
+        string &description,
+        string &discountType,
+        double &discountValue,
+        string &expiryDate,
+        int &maxUses,
+        int &timesUsed,
+        bool &active);
 
-    bool deactivatePromotion(const string& code);
+    bool deactivatePromotion(const string &code);
 
     void showPromotions();
 

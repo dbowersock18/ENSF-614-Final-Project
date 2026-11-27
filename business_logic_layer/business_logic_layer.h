@@ -84,6 +84,10 @@ public:
     void showReservations();
 
     void showCustomerReservations(int customerID);
+    
+    vector<ReservationRecord> getCustomerReservations(
+        int customerID
+    );
 
     // Payment behaviour
     int payForReservation(

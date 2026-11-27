@@ -9,7 +9,13 @@ class LoginView : public QWidget
 {
 public:
     LoginView();
+
     QString checkLogin();
+
+    // Returns the customer ID associated with the logged-in account.
+    // Returns -1 if the account is not a customer.
+    int getCustomerID() const;
+
     void clear();
 
     QPushButton *loginButton;
@@ -17,6 +23,8 @@ public:
 private:
     QLineEdit *usernameBox;
     QLineEdit *passwordBox;
+
+    int customerID;
 };
 
 #endif

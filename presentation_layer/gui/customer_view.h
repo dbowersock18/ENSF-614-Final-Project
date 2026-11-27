@@ -5,6 +5,7 @@
 #include <QLineEdit>
 #include <QGroupBox>
 #include <QPushButton>
+#include <QTableWidget>
 
 #include "business_logic_layer.h"
 
@@ -14,13 +15,30 @@ class CustomerView : public QWidget
 public:
     CustomerView(Business &business);
 
-    void showFor(QString role);
+    // Opens the view for the selected role.
+    // currentCustomerID is used for the customer's reservation table.
+    void showFor(
+        const QString& role,
+        int currentCustomerID
+    );
 
     QPushButton *backButton;
 
 
 private:
     Business &business;
+
+    // ID of the customer whose reservations are currently displayed.
+    // -1 means no customer is selected.
+    int displayedCustomerID;
+
+
+    // ---------------- RESERVATION TABLE ----------------
+
+    QGroupBox *reservationTableBox;
+    QTableWidget *reservationTable;
+
+    void refreshReservations();
 
 
     // ---------------- CREATE CUSTOMER ----------------
@@ -45,8 +63,9 @@ private:
     QLineEdit *editPhoneBox;
 
 
-    // ---------------- RESERVATION ----------------
+    // ---------------- CANCEL RESERVATION ----------------
 
+    QGroupBox *reservationCancelBox;
     QLineEdit *reservationBox;
 
 

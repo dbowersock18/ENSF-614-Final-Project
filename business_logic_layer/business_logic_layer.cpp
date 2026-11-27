@@ -733,6 +733,31 @@ void Business::showCustomerReservations(int customerID)
     d.showReservationsForCustomer(customerID);
 }
 
+vector<ReservationRecord> Business::getCustomerReservations(
+    int customerID)
+{
+    vector<ReservationRecord> reservations;
+
+    // Customer must exist
+    if (!d.customerExists(customerID))
+    {
+        cout << "No customer with ID "
+             << customerID
+             << endl;
+
+        return reservations;
+    }
+
+    // Retrieve reservation information
+    // from the data layer
+    reservations =
+        d.getReservationsForCustomer(
+            customerID
+        );
+
+    return reservations;
+}
+
 
 // Reservation constructor
 
