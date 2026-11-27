@@ -2977,85 +2977,53 @@ bool Data::getMonthlyPromotionForDisplay(
     const string &today,
     MonthlyPromotionRecord &promotion)
 {
-    if (
-        today.length() !=
-        10
-    )
+    // Date must use YYYY/MM/DD format.
+    if (today.length() != 10)
     {
         return false;
     }
 
+    // The Business layer supplies a simulated first-of-month date.
+    string day = today.substr(8, 2);
 
-    // ------------------------------------------------------------------------
-    // ONLY DISPLAY ON FIRST DAY OF MONTH
-    // ------------------------------------------------------------------------
-
-    string day =
-        today.substr(
-            8,
-            2
-        );
-
-
-    if (
-        day != "01"
-    )
+    if (day != "01")
     {
         return false;
     }
 
-
-    // YYYY/MM
-    string monthKey =
-        today.substr(
-            0,
-            7
-        );
+    // Example:
+    // today    = 2026/11/01
+    // monthKey = 2026/11
+    string monthKey = today.substr(0, 7);
 
 
-    // ------------------------------------------------------------------------
-    // TRANSACTION
-    // ------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
+    // CHECK FOR THE PROMOTION ALREADY SELECTED THIS MONTH
+    // -------------------------------------------------------------------------
 
-    if (
-        sqlite3_exec(
-            db,
-            "BEGIN IMMEDIATE TRANSACTION;",
-            nullptr,
-            nullptr,
-            nullptr
-        ) != SQLITE_OK
-    )
-    {
-        cout << "SQL Error: "
-             << sqlite3_errmsg(db)
-             << endl;
-
-        return false;
-    }
+    const char *existingSql =
+        "SELECT "
+        "p.code, "
+        "p.description, "
+        "p.discountType, "
+        "p.discountValue, "
+        "p.expiryDate "
+        "FROM MonthlyPromotionHistory h "
+        "JOIN Promotions p "
+        "ON p.code = h.promoCode "
+        "WHERE h.customerID = ? "
+        "AND h.monthKey = ?;";
 
 
-    // ------------------------------------------------------------------------
-    // CHECK IF ALREADY SHOWN
-    // ------------------------------------------------------------------------
-
-    const char *historySql =
-        "SELECT 1 "
-        "FROM MonthlyPromotionHistory "
-        "WHERE customerID = ? "
-        "AND monthKey = ?;";
-
-
-    sqlite3_stmt *historyStmt =
-        nullptr;
+    sqlite3_stmt *existingStmt = nullptr;
 
 
     if (
         sqlite3_prepare_v2(
             db,
-            historySql,
+            existingSql,
             -1,
-            &historyStmt,
+            &existingStmt,
             nullptr
         ) != SQLITE_OK
     )
@@ -3063,30 +3031,20 @@ bool Data::getMonthlyPromotionForDisplay(
         cout << "SQL Error: "
              << sqlite3_errmsg(db)
              << endl;
-
-
-        sqlite3_exec(
-            db,
-            "ROLLBACK;",
-            nullptr,
-            nullptr,
-            nullptr
-        );
-
 
         return false;
     }
 
 
     sqlite3_bind_int(
-        historyStmt,
+        existingStmt,
         1,
         customerID
     );
 
 
     sqlite3_bind_text(
-        historyStmt,
+        existingStmt,
         2,
         monthKey.c_str(),
         -1,
@@ -3094,38 +3052,86 @@ bool Data::getMonthlyPromotionForDisplay(
     );
 
 
-    bool alreadyShown =
-        (
-            sqlite3_step(
-                historyStmt
-            ) ==
-            SQLITE_ROW
-        );
-
-
-    sqlite3_finalize(
-        historyStmt
-    );
-
-
-    if (alreadyShown)
+    // If a promotion was already selected this month,
+    // return that same promotion again.
+    if (sqlite3_step(existingStmt) == SQLITE_ROW)
     {
-        sqlite3_exec(
-            db,
-            "ROLLBACK;",
-            nullptr,
-            nullptr,
-            nullptr
+        const unsigned char *code =
+            sqlite3_column_text(
+                existingStmt,
+                0
+            );
+
+
+        const unsigned char *description =
+            sqlite3_column_text(
+                existingStmt,
+                1
+            );
+
+
+        const unsigned char *discountType =
+            sqlite3_column_text(
+                existingStmt,
+                2
+            );
+
+
+        const unsigned char *expiryDate =
+            sqlite3_column_text(
+                existingStmt,
+                4
+            );
+
+
+        promotion.code =
+            code
+                ? reinterpret_cast<const char *>(code)
+                : "";
+
+
+        promotion.description =
+            description
+                ? reinterpret_cast<const char *>(description)
+                : "";
+
+
+        promotion.discountType =
+            discountType
+                ? reinterpret_cast<const char *>(discountType)
+                : "";
+
+
+        promotion.discountValue =
+            sqlite3_column_double(
+                existingStmt,
+                3
+            );
+
+
+        promotion.expiryDate =
+            expiryDate
+                ? reinterpret_cast<const char *>(expiryDate)
+                : "";
+
+
+        sqlite3_finalize(
+            existingStmt
         );
 
 
-        return false;
+        return true;
     }
 
 
-    // ------------------------------------------------------------------------
-    // RANDOM ACTIVE, VALID PROMOTION
-    // ------------------------------------------------------------------------
+    sqlite3_finalize(
+        existingStmt
+    );
+
+
+    // -------------------------------------------------------------------------
+    // SELECT A RANDOM ELIGIBLE PROMOTION
+    // -------------------------------------------------------------------------
 
     const char *promotionSql =
         "SELECT "
@@ -3142,8 +3148,7 @@ bool Data::getMonthlyPromotionForDisplay(
         "LIMIT 1;";
 
 
-    sqlite3_stmt *promotionStmt =
-        nullptr;
+    sqlite3_stmt *promotionStmt = nullptr;
 
 
     if (
@@ -3160,16 +3165,6 @@ bool Data::getMonthlyPromotionForDisplay(
              << sqlite3_errmsg(db)
              << endl;
 
-
-        sqlite3_exec(
-            db,
-            "ROLLBACK;",
-            nullptr,
-            nullptr,
-            nullptr
-        );
-
-
         return false;
     }
 
@@ -3183,25 +3178,11 @@ bool Data::getMonthlyPromotionForDisplay(
     );
 
 
-    if (
-        sqlite3_step(
-            promotionStmt
-        ) != SQLITE_ROW
-    )
+    if (sqlite3_step(promotionStmt) != SQLITE_ROW)
     {
         sqlite3_finalize(
             promotionStmt
         );
-
-
-        sqlite3_exec(
-            db,
-            "ROLLBACK;",
-            nullptr,
-            nullptr,
-            nullptr
-        );
-
 
         return false;
     }
@@ -3237,25 +3218,19 @@ bool Data::getMonthlyPromotionForDisplay(
 
     promotion.code =
         code
-            ? reinterpret_cast<const char *>(
-                  code
-              )
+            ? reinterpret_cast<const char *>(code)
             : "";
 
 
     promotion.description =
         description
-            ? reinterpret_cast<const char *>(
-                  description
-              )
+            ? reinterpret_cast<const char *>(description)
             : "";
 
 
     promotion.discountType =
         discountType
-            ? reinterpret_cast<const char *>(
-                  discountType
-              )
+            ? reinterpret_cast<const char *>(discountType)
             : "";
 
 
@@ -3268,9 +3243,7 @@ bool Data::getMonthlyPromotionForDisplay(
 
     promotion.expiryDate =
         expiryDate
-            ? reinterpret_cast<const char *>(
-                  expiryDate
-              )
+            ? reinterpret_cast<const char *>(expiryDate)
             : "";
 
 
@@ -3279,24 +3252,23 @@ bool Data::getMonthlyPromotionForDisplay(
     );
 
 
-    // ------------------------------------------------------------------------
-    // RECORD THAT IT WAS SHOWN
-    // ------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
+    // SAVE THE MONTHLY PROMOTION SELECTION
+    // -------------------------------------------------------------------------
 
-    const char *insertHistorySql =
+    const char *insertSql =
         "INSERT INTO MonthlyPromotionHistory "
         "(customerID, monthKey, promoCode, shownDate) "
         "VALUES (?, ?, ?, ?);";
 
 
-    sqlite3_stmt *insertStmt =
-        nullptr;
+    sqlite3_stmt *insertStmt = nullptr;
 
 
     if (
         sqlite3_prepare_v2(
             db,
-            insertHistorySql,
+            insertSql,
             -1,
             &insertStmt,
             nullptr
@@ -3306,16 +3278,6 @@ bool Data::getMonthlyPromotionForDisplay(
         cout << "SQL Error: "
              << sqlite3_errmsg(db)
              << endl;
-
-
-        sqlite3_exec(
-            db,
-            "ROLLBACK;",
-            nullptr,
-            nullptr,
-            nullptr
-        );
-
 
         return false;
     }
@@ -3357,9 +3319,7 @@ bool Data::getMonthlyPromotionForDisplay(
 
     bool inserted =
         (
-            sqlite3_step(
-                insertStmt
-            ) ==
+            sqlite3_step(insertStmt) ==
             SQLITE_DONE
         );
 
@@ -3377,50 +3337,7 @@ bool Data::getMonthlyPromotionForDisplay(
     );
 
 
-    if (!inserted)
-    {
-        sqlite3_exec(
-            db,
-            "ROLLBACK;",
-            nullptr,
-            nullptr,
-            nullptr
-        );
-
-
-        return false;
-    }
-
-
-    if (
-        sqlite3_exec(
-            db,
-            "COMMIT;",
-            nullptr,
-            nullptr,
-            nullptr
-        ) != SQLITE_OK
-    )
-    {
-        cout << "SQL Error: "
-             << sqlite3_errmsg(db)
-             << endl;
-
-
-        sqlite3_exec(
-            db,
-            "ROLLBACK;",
-            nullptr,
-            nullptr,
-            nullptr
-        );
-
-
-        return false;
-    }
-
-
-    return true;
+    return inserted;
 }
 
 

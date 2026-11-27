@@ -19,6 +19,10 @@ PaymentView::PaymentView(Business &business)
         new QLabel;
 
 
+    // -------------------------------------------------------------------------
+    // PAYMENT METHOD
+    // -------------------------------------------------------------------------
+
     methodBox =
         new QComboBox;
 
@@ -33,15 +37,35 @@ PaymentView::PaymentView(Business &business)
     );
 
 
+    // -------------------------------------------------------------------------
+    // CARD NUMBER
+    // -------------------------------------------------------------------------
+
     cardBox =
         new QLineEdit;
 
 
-    // Make it clear that this application only simulates payments
     cardBox->setPlaceholderText(
         "Test card only - do not enter a real card"
     );
 
+
+    // -------------------------------------------------------------------------
+    // PROMOTION CODE
+    // -------------------------------------------------------------------------
+
+    promoCodeBox =
+        new QLineEdit;
+
+
+    promoCodeBox->setPlaceholderText(
+        "Optional - e.g. SAVE10"
+    );
+
+
+    // -------------------------------------------------------------------------
+    // BUTTONS
+    // -------------------------------------------------------------------------
 
     payButton =
         new QPushButton(
@@ -81,6 +105,12 @@ PaymentView::PaymentView(Business &business)
     );
 
 
+    form->addRow(
+        "Promotion code:",
+        promoCodeBox
+    );
+
+
     // -------------------------------------------------------------------------
     // TEST PAYMENT INFORMATION
     // -------------------------------------------------------------------------
@@ -89,7 +119,9 @@ PaymentView::PaymentView(Business &business)
         new QLabel(
             "Test payment only. "
             "Do not enter a real card number.\n"
-            "Test card: 4111 1111 1111 1111"
+            "Test card: 4111 1111 1111 1111\n\n"
+            "If you received a monthly promotion, "
+            "enter its promotion code above."
         );
 
 
@@ -175,7 +207,7 @@ void PaymentView::setReservation(
     amountLabel->setText(
         "Reservation " +
         QString::number(id) +
-        "\nAmount due: $" +
+        "\nAmount before discounts: $" +
         QString::number(
             amount,
             'f',
@@ -184,7 +216,10 @@ void PaymentView::setReservation(
     );
 
 
+    // Clear information from a previous payment
     cardBox->clear();
+
+    promoCodeBox->clear();
 
 
     payButton->setEnabled(
@@ -222,11 +257,30 @@ void PaymentView::makePayment()
             .toStdString();
 
 
+    string promoCode =
+        promoCodeBox
+            ->text()
+            .trimmed()
+            .toStdString();
+
+
+    // The business layer already handles:
+    //
+    // - promotion existence
+    // - converting code to uppercase
+    // - active / inactive status
+    // - expiry
+    // - remaining uses
+    // - percentage discounts
+    // - fixed discounts
+    // - final payment amount
+    //
     int paymentID =
         business.payForReservation(
             reservationID,
             method,
-            card
+            card,
+            promoCode
         );
 
 
@@ -235,17 +289,20 @@ void PaymentView::makePayment()
         QMessageBox::warning(
             this,
             "Payment Declined",
-            "The payment was declined. "
-            "Check the card number and try again, "
-            "or cancel the booking."
+            "The payment could not be processed.\n\n"
+            "Check the card number and promotion code. "
+            "The promotion may also be invalid, expired, "
+            "inactive, or fully used."
         );
+
 
         return;
     }
 
 
     // Payment succeeded.
-    // Retrieve and display the full booking confirmation.
+    // Retrieve the complete confirmation,
+    // including any promotion discount.
     showBookingConfirmation();
 
 
@@ -269,7 +326,7 @@ void PaymentView::showBookingConfirmation()
         );
 
 
-    // Fallback message if the detailed confirmation
+    // Fallback in case detailed information
     // cannot be retrieved.
     if (!found)
     {
@@ -277,9 +334,12 @@ void PaymentView::showBookingConfirmation()
             this,
             "Booking Confirmed",
             "Payment was approved and reservation " +
-            QString::number(reservationID) +
+            QString::number(
+                reservationID
+            ) +
             " is confirmed."
         );
+
 
         return;
     }
@@ -289,7 +349,7 @@ void PaymentView::showBookingConfirmation()
 
 
     // -------------------------------------------------------------------------
-    // RESERVATION INFORMATION
+    // RESERVATION
     // -------------------------------------------------------------------------
 
     message +=
@@ -309,7 +369,7 @@ void PaymentView::showBookingConfirmation()
 
 
     // -------------------------------------------------------------------------
-    // CUSTOMER INFORMATION
+    // CUSTOMER
     // -------------------------------------------------------------------------
 
     message +=
@@ -333,7 +393,7 @@ void PaymentView::showBookingConfirmation()
 
 
     // -------------------------------------------------------------------------
-    // FLIGHT INFORMATION
+    // FLIGHT
     // -------------------------------------------------------------------------
 
     message +=
@@ -373,7 +433,7 @@ void PaymentView::showBookingConfirmation()
 
 
     message +=
-        "Flight Price: $" +
+        "Original Price: $" +
         QString::number(
             confirmation.flightPrice,
             'f',
@@ -383,25 +443,50 @@ void PaymentView::showBookingConfirmation()
 
 
     // -------------------------------------------------------------------------
-    // PAYMENT INFORMATION
+    // PROMOTION
     // -------------------------------------------------------------------------
 
-    if (confirmation.hasPayment)
+    if (!confirmation.promoCode.empty())
     {
         message +=
-            "Payment ID: " +
-            QString::number(
-                confirmation.paymentID
+            "Promotion Code: " +
+            QString::fromStdString(
+                confirmation.promoCode
             ) +
             "\n";
 
 
+        message +=
+            "Discount: -$" +
+            QString::number(
+                confirmation.discount,
+                'f',
+                2
+            ) +
+            "\n\n";
+    }
+
+
+    // -------------------------------------------------------------------------
+    // PAYMENT
+    // -------------------------------------------------------------------------
+
+    if (confirmation.hasPayment)
+    {
         message +=
             "Amount Paid: $" +
             QString::number(
                 confirmation.amountPaid,
                 'f',
                 2
+            ) +
+            "\n";
+
+
+        message +=
+            "Payment ID: " +
+            QString::number(
+                confirmation.paymentID
             ) +
             "\n";
 
@@ -428,29 +513,6 @@ void PaymentView::showBookingConfirmation()
                 confirmation.paymentStatus
             ) +
             "\n";
-
-
-        // Only show promotion information
-        // when a promotion was actually used.
-        if (!confirmation.promoCode.empty())
-        {
-            message +=
-                "Promotion: " +
-                QString::fromStdString(
-                    confirmation.promoCode
-                ) +
-                "\n";
-
-
-            message +=
-                "Discount: $" +
-                QString::number(
-                    confirmation.discount,
-                    'f',
-                    2
-                ) +
-                "\n";
-        }
     }
     else
     {
@@ -471,7 +533,7 @@ void PaymentView::showBookingConfirmation()
 
 
     // -------------------------------------------------------------------------
-    // SHOW CONFIRMATION
+    // DISPLAY CONFIRMATION
     // -------------------------------------------------------------------------
 
     QMessageBox::information(
@@ -502,6 +564,7 @@ void PaymentView::cancelBooking()
             "The booking could not be cancelled."
         );
 
+
         return;
     }
 
@@ -510,7 +573,9 @@ void PaymentView::cancelBooking()
         this,
         "Booking Cancelled",
         "Reservation " +
-        QString::number(reservationID) +
+        QString::number(
+            reservationID
+        ) +
         " was cancelled and the seat was released."
     );
 

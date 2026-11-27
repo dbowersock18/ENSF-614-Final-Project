@@ -34,6 +34,10 @@ private:
 
     QLineEdit *cardBox;
 
+    // Customer can enter the promotion code
+    // received from the monthly promotion.
+    QLineEdit *promoCodeBox;
+
     QPushButton *payButton;
 
     QPushButton *cancelButton;

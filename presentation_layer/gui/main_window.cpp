@@ -269,61 +269,88 @@ MainWindow::MainWindow()
 
 void MainWindow::login()
 {
-    role =
-        loginView->checkLogin();
+    role = loginView->checkLogin();
 
     if (role == "")
     {
         return;
     }
 
-    // Save the customer ID associated with the
-    // logged-in account.
+
+    // Store the customer ID associated with the logged-in account.
     currentCustomerID =
         loginView->getCustomerID();
 
+
     showHome();
+
+
+    // -------------------------------------------------------------------------
+    // MONTHLY PROMOTION
+    // -------------------------------------------------------------------------
 
     if (role == "Customer")
     {
         MonthlyPromotionRecord promotion;
 
-        bool shouldShow =
+
+        bool promotionAvailable =
             business.getMonthlyPromotionForDisplay(
                 currentCustomerID,
-                promotion);
+                promotion
+            );
 
-        if (shouldShow)
+
+        if (promotionAvailable)
         {
+            // Explain the simulation used for the project demonstration.
             QMessageBox::information(
                 this,
-                "Simulation Notice",
+                "Monthly Promotion Simulation",
                 "For demonstration purposes, the Flight Reservation System "
-                "simulates the current date as the first day of the month "
-                "when checking for monthly promotions.\n\n"
-                "The monthly promotion will still only be shown once "
-                "during the simulated month.");
+                "simulates the current date as the first day of the month.\n\n"
+                "The promotion selected for this simulated month will be "
+                "displayed when the customer logs in."
+            );
+
+
+            // -------------------------------------------------------------
+            // BUILD PROMOTION MESSAGE
+            // -------------------------------------------------------------
+
             QString promotionMessage;
+
+
+            promotionMessage +=
+                "MONTHLY PROMOTION\n\n";
+
 
             promotionMessage +=
                 QString::fromStdString(
-                    promotion.description);
+                    promotion.description
+                );
+
 
             promotionMessage +=
                 "\n\nPromotion code: " +
                 QString::fromStdString(
-                    promotion.code);
+                    promotion.code
+                );
 
-            if (
-                promotion.discountType ==
-                "PERCENT")
+
+            // -------------------------------------------------------------
+            // DISCOUNT
+            // -------------------------------------------------------------
+
+            if (promotion.discountType == "PERCENT")
             {
                 promotionMessage +=
                     "\nDiscount: " +
                     QString::number(
                         promotion.discountValue,
                         'f',
-                        0) +
+                        0
+                    ) +
                     "% off";
             }
             else
@@ -333,18 +360,44 @@ void MainWindow::login()
                     QString::number(
                         promotion.discountValue,
                         'f',
-                        2) +
+                        2
+                    ) +
                     " off";
             }
+
+
+            // -------------------------------------------------------------
+            // EXPIRY
+            // -------------------------------------------------------------
 
             promotionMessage +=
                 "\nExpires: " +
                 QString::fromStdString(
-                    promotion.expiryDate);
+                    promotion.expiryDate
+                );
+
+
+            // -------------------------------------------------------------
+            // PAYMENT INSTRUCTIONS
+            // -------------------------------------------------------------
+
+            promotionMessage +=
+                "\n\nEnter code " +
+                QString::fromStdString(
+                    promotion.code
+                ) +
+                " on the Payment screen to apply this discount.";
+
+
+            // -------------------------------------------------------------
+            // DISPLAY PROMOTION
+            // -------------------------------------------------------------
 
             PromotionDialog dialog(
                 this,
-                promotionMessage);
+                promotionMessage
+            );
+
 
             dialog.exec();
         }
