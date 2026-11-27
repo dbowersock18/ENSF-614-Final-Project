@@ -67,6 +67,14 @@ public:
         const string& phone
     );
 
+        bool updateCustomer(
+        int customerID,
+        const string& firstName,
+        const string& lastName,
+        const string& email,
+        const string& phone
+    );
+
     void showCustomers();
 
     bool customerExists(int customerID);

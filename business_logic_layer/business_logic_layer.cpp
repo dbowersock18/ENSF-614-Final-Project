@@ -289,6 +289,65 @@ void Business::showCustomers()
     d.showCustomers();
 }
 
+bool Business::updateCustomer(
+    int customerID,
+    const string &firstName,
+    const string &lastName,
+    const string &email,
+    const string &phone)
+{
+    // Customer must already exist
+    if (!d.customerExists(customerID))
+    {
+        cout << "Customer not updated: no customer with ID "
+             << customerID
+             << endl;
+
+        return false;
+    }
+
+    // First and last name are required
+    if (firstName.empty() || lastName.empty())
+    {
+        cout << "Customer not updated: first and last name are required"
+             << endl;
+
+        return false;
+    }
+
+    // Basic email validation
+    if (email.find('@') == string::npos)
+    {
+        cout << "Customer not updated: email is not valid"
+             << endl;
+
+        return false;
+    }
+
+    // Send validated information to the data layer
+    if (!d.updateCustomer(
+            customerID,
+            firstName,
+            lastName,
+            email,
+            phone))
+    {
+        cout << "Customer not updated"
+             << endl;
+
+        return false;
+    }
+
+    cout << "Updated customer "
+         << customerID
+         << ": "
+         << firstName
+         << " "
+         << lastName
+         << endl;
+
+    return true;
+}
 
 void Business::deleteCustomer(int customerID)
 {

@@ -366,6 +366,83 @@ bool Data::customerExists(int customerID)
     return found;
 }
 
+bool Data::updateCustomer(
+    int customerID,
+    const string &firstName,
+    const string &lastName,
+    const string &email,
+    const string &phone)
+{
+    const char *sql =
+        "UPDATE Customers "
+        "SET firstName = ?, "
+        "lastName = ?, "
+        "email = ?, "
+        "phone = ? "
+        "WHERE customerID = ?;";
+
+    sqlite3_stmt *stmt = nullptr;
+    // Prepare SQL statement
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: "
+             << sqlite3_errmsg(db)
+             << endl;
+
+        return false;
+    }
+    // Bind new customer information
+    sqlite3_bind_text(
+        stmt,
+        1,
+        firstName.c_str(),
+        -1,
+        SQLITE_TRANSIENT);
+    sqlite3_bind_text(
+        stmt,
+        2,
+        lastName.c_str(),
+        -1,
+        SQLITE_TRANSIENT);
+    sqlite3_bind_text(
+        stmt,
+        3,
+        email.c_str(),
+        -1,
+        SQLITE_TRANSIENT);
+    sqlite3_bind_text(
+        stmt,
+        4,
+        phone.c_str(),
+        -1,
+        SQLITE_TRANSIENT);
+    // Customer ID identifies which record to update
+    sqlite3_bind_int(
+        stmt,
+        5,
+        customerID);
+    // Execute the UPDATE
+    bool success =
+        (sqlite3_step(stmt) == SQLITE_DONE);
+    if (!success)
+    {
+        cout << "SQL Error: "
+             << sqlite3_errmsg(db)
+             << endl;
+
+        sqlite3_finalize(stmt);
+
+        return false;
+    }
+    // Check whether a customer was actually updated
+    bool customerUpdated =
+        (sqlite3_changes(db) > 0);
+
+    sqlite3_finalize(stmt);
+
+    return customerUpdated;
+}
+
 void Data::deleteCustomer(int customerID)
 {
     const char* sql = "DELETE FROM Customers WHERE customerID = ?;";
