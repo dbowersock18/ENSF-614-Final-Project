@@ -1011,6 +1011,304 @@ vector<ReservationRecord> Data::getReservationsForCustomer(
     return reservations;
 }
 
+bool Data::getBookingConfirmation(
+    int reservationID,
+    BookingConfirmationRecord &confirmation)
+{
+    const char *sql =
+        "SELECT "
+        "r.reservationID, "
+        "r.bookingDate, "
+        "r.status, "
+
+        "c.customerID, "
+        "c.firstName, "
+        "c.lastName, "
+        "c.email, "
+
+        "f.flightID, "
+        "f.airline, "
+        "f.origin, "
+        "f.destination, "
+        "f.date, "
+        "f.price, "
+
+        "p.paymentID, "
+        "p.amount, "
+        "p.method, "
+        "p.cardLast4, "
+        "p.paymentDate, "
+        "p.status, "
+        "p.promoCode, "
+        "p.discount "
+
+        "FROM Reservations r "
+
+        "JOIN Customers c "
+        "ON c.customerID = r.customerID "
+
+        "JOIN Flights f "
+        "ON f.flightID = r.flightID "
+
+        "LEFT JOIN Payments p "
+        "ON p.reservationID = r.reservationID "
+
+        "WHERE r.reservationID = ?;";
+
+    sqlite3_stmt *stmt = nullptr;
+
+    if (
+        sqlite3_prepare_v2(
+            db,
+            sql,
+            -1,
+            &stmt,
+            nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: "
+             << sqlite3_errmsg(db)
+             << endl;
+
+        return false;
+    }
+
+    sqlite3_bind_int(
+        stmt,
+        1,
+        reservationID);
+
+    if (sqlite3_step(stmt) != SQLITE_ROW)
+    {
+        sqlite3_finalize(stmt);
+
+        return false;
+    }
+
+    // -------------------------------------------------------------------------
+    // RESERVATION INFORMATION
+    // -------------------------------------------------------------------------
+
+    confirmation.reservationID =
+        sqlite3_column_int(
+            stmt,
+            0);
+
+    const unsigned char *bookingDate =
+        sqlite3_column_text(
+            stmt,
+            1);
+
+    const unsigned char *reservationStatus =
+        sqlite3_column_text(
+            stmt,
+            2);
+
+    confirmation.bookingDate =
+        bookingDate
+            ? reinterpret_cast<const char *>(bookingDate)
+            : "";
+
+    confirmation.reservationStatus =
+        reservationStatus
+            ? reinterpret_cast<const char *>(reservationStatus)
+            : "";
+
+    // -------------------------------------------------------------------------
+    // CUSTOMER INFORMATION
+    // -------------------------------------------------------------------------
+
+    confirmation.customerID =
+        sqlite3_column_int(
+            stmt,
+            3);
+
+    const unsigned char *firstName =
+        sqlite3_column_text(
+            stmt,
+            4);
+
+    const unsigned char *lastName =
+        sqlite3_column_text(
+            stmt,
+            5);
+
+    const unsigned char *email =
+        sqlite3_column_text(
+            stmt,
+            6);
+
+    confirmation.customerFirstName =
+        firstName
+            ? reinterpret_cast<const char *>(firstName)
+            : "";
+
+    confirmation.customerLastName =
+        lastName
+            ? reinterpret_cast<const char *>(lastName)
+            : "";
+
+    confirmation.customerEmail =
+        email
+            ? reinterpret_cast<const char *>(email)
+            : "";
+
+    // -------------------------------------------------------------------------
+    // FLIGHT INFORMATION
+    // -------------------------------------------------------------------------
+
+    confirmation.flightID =
+        sqlite3_column_int(
+            stmt,
+            7);
+
+    const unsigned char *airline =
+        sqlite3_column_text(
+            stmt,
+            8);
+
+    const unsigned char *origin =
+        sqlite3_column_text(
+            stmt,
+            9);
+
+    const unsigned char *destination =
+        sqlite3_column_text(
+            stmt,
+            10);
+
+    const unsigned char *flightDate =
+        sqlite3_column_text(
+            stmt,
+            11);
+
+    confirmation.airline =
+        airline
+            ? reinterpret_cast<const char *>(airline)
+            : "";
+
+    confirmation.origin =
+        origin
+            ? reinterpret_cast<const char *>(origin)
+            : "";
+
+    confirmation.destination =
+        destination
+            ? reinterpret_cast<const char *>(destination)
+            : "";
+
+    confirmation.flightDate =
+        flightDate
+            ? reinterpret_cast<const char *>(flightDate)
+            : "";
+
+    confirmation.flightPrice =
+        sqlite3_column_double(
+            stmt,
+            12);
+
+    // -------------------------------------------------------------------------
+    // PAYMENT INFORMATION
+    //
+    // Payment columns may be NULL because this query uses LEFT JOIN.
+    // This lets us retrieve confirmation information before or after payment.
+    // -------------------------------------------------------------------------
+
+    confirmation.hasPayment =
+        sqlite3_column_type(
+            stmt,
+            13) != SQLITE_NULL;
+
+    if (confirmation.hasPayment)
+    {
+        confirmation.paymentID =
+            sqlite3_column_int(
+                stmt,
+                13);
+
+        confirmation.amountPaid =
+            sqlite3_column_double(
+                stmt,
+                14);
+
+        const unsigned char *paymentMethod =
+            sqlite3_column_text(
+                stmt,
+                15);
+
+        const unsigned char *cardLast4 =
+            sqlite3_column_text(
+                stmt,
+                16);
+
+        const unsigned char *paymentDate =
+            sqlite3_column_text(
+                stmt,
+                17);
+
+        const unsigned char *paymentStatus =
+            sqlite3_column_text(
+                stmt,
+                18);
+
+        const unsigned char *promoCode =
+            sqlite3_column_text(
+                stmt,
+                19);
+
+        confirmation.paymentMethod =
+            paymentMethod
+                ? reinterpret_cast<const char *>(paymentMethod)
+                : "";
+
+        confirmation.cardLast4 =
+            cardLast4
+                ? reinterpret_cast<const char *>(cardLast4)
+                : "";
+
+        confirmation.paymentDate =
+            paymentDate
+                ? reinterpret_cast<const char *>(paymentDate)
+                : "";
+
+        confirmation.paymentStatus =
+            paymentStatus
+                ? reinterpret_cast<const char *>(paymentStatus)
+                : "";
+
+        confirmation.promoCode =
+            promoCode
+                ? reinterpret_cast<const char *>(promoCode)
+                : "";
+
+        confirmation.discount =
+            sqlite3_column_double(
+                stmt,
+                20);
+    }
+    else
+    {
+        confirmation.paymentID = -1;
+
+        confirmation.amountPaid = 0.0;
+
+        confirmation.paymentMethod = "";
+
+        confirmation.cardLast4 = "";
+
+        confirmation.paymentDate = "";
+
+        confirmation.paymentStatus = "UNPAID";
+
+        confirmation.promoCode = "";
+
+        confirmation.discount = 0.0;
+    }
+
+    sqlite3_finalize(stmt);
+
+    return true;
+}
+
 void Data::clearReservations()
 {
     sqlite3_exec(db, "DELETE FROM Reservations;", nullptr, nullptr, nullptr);

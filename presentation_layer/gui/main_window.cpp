@@ -5,25 +5,20 @@
 #include <cstdlib>
 #include <ctime>
 
-
 // Sample promotions until the business layer
 // selects the monthly promotion.
 QString samplePromotion()
 {
     QString promotions[3] =
-    {
-        "10% off any flight with code SAVE10",
-        "$50 off your next booking with code FIFTY",
-        "15% off spring flights with code SPRING"
-    };
+        {
+            "10% off any flight with code SAVE10",
+            "$50 off your next booking with code FIFTY",
+            "15% off spring flights with code SPRING"};
 
     srand(time(0));
 
-    return promotions[
-        rand() % 3
-    ];
+    return promotions[rand() % 3];
 }
-
 
 // -----------------------------------------------------------------------------
 // CONSTRUCTOR
@@ -32,30 +27,22 @@ QString samplePromotion()
 MainWindow::MainWindow()
 {
     setWindowTitle(
-        "Flight Reservation System"
-    );
-
+        "Flight Reservation System");
 
     promotionShown = false;
 
     // No customer logged in initially.
     currentCustomerID = -1;
 
-
     resize(
         800,
-        600
-    );
-
+        600);
 
     pages =
         new QStackedWidget;
 
-
     setCentralWidget(
-        pages
-    );
-
+        pages);
 
     // -------------------------------------------------------------------------
     // PAGE 0: LOGIN
@@ -64,11 +51,8 @@ MainWindow::MainWindow()
     loginView =
         new LoginView;
 
-
     pages->addWidget(
-        loginView
-    );
-
+        loginView);
 
     // -------------------------------------------------------------------------
     // PAGE 1: HOME MENU
@@ -77,95 +61,62 @@ MainWindow::MainWindow()
     QWidget *homePage =
         new QWidget;
 
-
     welcomeLabel =
         new QLabel;
 
-
     searchButton =
         new QPushButton(
-            "Search Flights"
-        );
-
+            "Search Flights");
 
     myReservationsButton =
         new QPushButton(
-            "My Reservations"
-        );
-
+            "My Reservations");
 
     customersButton =
         new QPushButton(
-            "Manage Customers"
-        );
-
+            "Manage Customers");
 
     reservationsButton =
         new QPushButton(
-            "Manage Reservations"
-        );
-
+            "Manage Reservations");
 
     flightsButton =
         new QPushButton(
-            "Manage Flights"
-        );
-
+            "Manage Flights");
 
     QPushButton *logoutButton =
         new QPushButton(
-            "Logout"
-        );
-
+            "Logout");
 
     QVBoxLayout *homeLayout =
         new QVBoxLayout(
-            homePage
-        );
-
+            homePage);
 
     homeLayout->addWidget(
-        welcomeLabel
-    );
-
+        welcomeLabel);
 
     homeLayout->addWidget(
-        searchButton
-    );
-
+        searchButton);
 
     homeLayout->addWidget(
-        myReservationsButton
-    );
-
+        myReservationsButton);
 
     homeLayout->addWidget(
-        customersButton
-    );
-
+        customersButton);
 
     homeLayout->addWidget(
-        reservationsButton
-    );
-
+        reservationsButton);
 
     homeLayout->addWidget(
-        flightsButton
-    );
-
+        flightsButton);
 
     homeLayout->addStretch();
 
-
     homeLayout->addWidget(
-        logoutButton
-    );
-
+        logoutButton);
 
     pages->addWidget(
-        homePage
-    );
-
+        homePage);
 
     // -------------------------------------------------------------------------
     // PAGE 2: FLIGHT SEARCH
@@ -173,14 +124,10 @@ MainWindow::MainWindow()
 
     flightSearchView =
         new FlightSearchView(
-            business
-        );
-
+            business);
 
     pages->addWidget(
-        flightSearchView
-    );
-
+        flightSearchView);
 
     // -------------------------------------------------------------------------
     // PAGE 3: BOOKING
@@ -188,14 +135,10 @@ MainWindow::MainWindow()
 
     bookingView =
         new BookingView(
-            business
-        );
-
+            business);
 
     pages->addWidget(
-        bookingView
-    );
-
+        bookingView);
 
     // -------------------------------------------------------------------------
     // PAGE 4: PAYMENT
@@ -203,14 +146,10 @@ MainWindow::MainWindow()
 
     paymentView =
         new PaymentView(
-            business
-        );
-
+            business);
 
     pages->addWidget(
-        paymentView
-    );
-
+        paymentView);
 
     // -------------------------------------------------------------------------
     // PAGE 5: CUSTOMERS / RESERVATIONS
@@ -218,14 +157,10 @@ MainWindow::MainWindow()
 
     customerView =
         new CustomerView(
-            business
-        );
-
+            business);
 
     pages->addWidget(
-        customerView
-    );
-
+        customerView);
 
     // -------------------------------------------------------------------------
     // PAGE 6: ADMIN
@@ -233,14 +168,10 @@ MainWindow::MainWindow()
 
     adminView =
         new AdminView(
-            business
-        );
-
+            business);
 
     pages->addWidget(
-        adminView
-    );
-
+        adminView);
 
     // -------------------------------------------------------------------------
     // CONNECTIONS
@@ -250,17 +181,13 @@ MainWindow::MainWindow()
         loginView->loginButton,
         &QPushButton::clicked,
         this,
-        &MainWindow::login
-    );
-
+        &MainWindow::login);
 
     connect(
         logoutButton,
         &QPushButton::clicked,
         this,
-        &MainWindow::logout
-    );
-
+        &MainWindow::logout);
 
     connect(
         searchButton,
@@ -269,9 +196,7 @@ MainWindow::MainWindow()
         [this]()
         {
             pages->setCurrentIndex(2);
-        }
-    );
-
+        });
 
     connect(
         flightSearchView->backButton,
@@ -280,17 +205,13 @@ MainWindow::MainWindow()
         [this]()
         {
             pages->setCurrentIndex(1);
-        }
-    );
-
+        });
 
     connect(
         flightSearchView->selectButton,
         &QPushButton::clicked,
         this,
-        &MainWindow::openBooking
-    );
-
+        &MainWindow::openBooking);
 
     connect(
         bookingView->backButton,
@@ -299,17 +220,13 @@ MainWindow::MainWindow()
         [this]()
         {
             pages->setCurrentIndex(2);
-        }
-    );
-
+        });
 
     connect(
         bookingView->paymentButton,
         &QPushButton::clicked,
         this,
-        &MainWindow::openPayment
-    );
-
+        &MainWindow::openPayment);
 
     connect(
         paymentView->homeButton,
@@ -318,33 +235,25 @@ MainWindow::MainWindow()
         [this]()
         {
             pages->setCurrentIndex(1);
-        }
-    );
-
+        });
 
     connect(
         myReservationsButton,
         &QPushButton::clicked,
         this,
-        &MainWindow::openCustomers
-    );
-
+        &MainWindow::openCustomers);
 
     connect(
         customersButton,
         &QPushButton::clicked,
         this,
-        &MainWindow::openCustomers
-    );
-
+        &MainWindow::openCustomers);
 
     connect(
         reservationsButton,
         &QPushButton::clicked,
         this,
-        &MainWindow::openCustomers
-    );
-
+        &MainWindow::openCustomers);
 
     connect(
         customerView->backButton,
@@ -353,9 +262,7 @@ MainWindow::MainWindow()
         [this]()
         {
             pages->setCurrentIndex(1);
-        }
-    );
-
+        });
 
     connect(
         flightsButton,
@@ -364,9 +271,7 @@ MainWindow::MainWindow()
         [this]()
         {
             pages->setCurrentIndex(6);
-        }
-    );
-
+        });
 
     connect(
         adminView->backButton,
@@ -375,10 +280,8 @@ MainWindow::MainWindow()
         [this]()
         {
             pages->setCurrentIndex(1);
-        }
-    );
+        });
 }
-
 
 // -----------------------------------------------------------------------------
 // LOGIN
@@ -389,40 +292,31 @@ void MainWindow::login()
     role =
         loginView->checkLogin();
 
-
     if (role == "")
     {
         return;
     }
-
 
     // Save the customer ID associated with the
     // logged-in account.
     currentCustomerID =
         loginView->getCustomerID();
 
-
     showHome();
-
 
     if (
         role == "Customer" &&
-        !promotionShown
-    )
+        !promotionShown)
     {
         PromotionDialog dialog(
             this,
-            samplePromotion()
-        );
-
+            samplePromotion());
 
         dialog.exec();
-
 
         promotionShown = true;
     }
 }
-
 
 // -----------------------------------------------------------------------------
 // LOGOUT
@@ -434,13 +328,10 @@ void MainWindow::logout()
 
     currentCustomerID = -1;
 
-
     loginView->clear();
-
 
     pages->setCurrentIndex(0);
 }
-
 
 // -----------------------------------------------------------------------------
 // HOME
@@ -450,39 +341,26 @@ void MainWindow::showHome()
 {
     welcomeLabel->setText(
         "Logged in as " +
-        role
-    );
-
+        role);
 
     searchButton->setVisible(
         role == "Customer" ||
-        role == "Agent"
-    );
-
+        role == "Agent");
 
     myReservationsButton->setVisible(
-        role == "Customer"
-    );
-
+        role == "Customer");
 
     customersButton->setVisible(
-        role == "Agent"
-    );
-
+        role == "Agent");
 
     reservationsButton->setVisible(
-        role == "Agent"
-    );
-
+        role == "Agent");
 
     flightsButton->setVisible(
-        role == "Admin"
-    );
-
+        role == "Admin");
 
     pages->setCurrentIndex(1);
 }
-
 
 // -----------------------------------------------------------------------------
 // OPEN BOOKING
@@ -493,21 +371,26 @@ void MainWindow::openBooking()
     Flight *f =
         flightSearchView->selectedFlight();
 
-
     if (f == nullptr)
     {
         return;
     }
 
+    // Only an authenticated customer should create
+    // a booking for themselves.
+    if (
+        role == "Customer" &&
+        currentCustomerID <= 0)
+    {
+        return;
+    }
 
     bookingView->setFlight(
-        *f
-    );
-
+        *f,
+        currentCustomerID);
 
     pages->setCurrentIndex(3);
 }
-
 
 // -----------------------------------------------------------------------------
 // OPEN PAYMENT
@@ -517,13 +400,10 @@ void MainWindow::openPayment()
 {
     paymentView->setReservation(
         bookingView->reservationID,
-        bookingView->price
-    );
-
+        bookingView->price);
 
     pages->setCurrentIndex(4);
 }
-
 
 // -----------------------------------------------------------------------------
 // OPEN CUSTOMERS / RESERVATIONS
@@ -533,8 +413,7 @@ void MainWindow::openCustomers()
 {
     customerView->showFor(
         role,
-        currentCustomerID
-    );
+        currentCustomerID);
 
     pages->setCurrentIndex(5);
 }

@@ -37,6 +37,39 @@ struct ReservationRecord
     string status;
 };
 
+struct BookingConfirmationRecord
+{
+    // Reservation information
+    int reservationID;
+    string bookingDate;
+    string reservationStatus;
+
+    // Customer information
+    int customerID;
+    string customerFirstName;
+    string customerLastName;
+    string customerEmail;
+
+    // Flight information
+    int flightID;
+    string airline;
+    string origin;
+    string destination;
+    string flightDate;
+    double flightPrice;
+
+    // Payment information
+    bool hasPayment;
+    int paymentID;
+    double amountPaid;
+    string paymentMethod;
+    string cardLast4;
+    string paymentDate;
+    string paymentStatus;
+    string promoCode;
+    double discount;
+};
+
 class Data
 {
 public:
@@ -110,7 +143,7 @@ public:
         int customerID,
         int flightID,
         const string &bookingDate);
-        
+
     vector<ReservationRecord> getReservationsForCustomer(
         int customerID);
 
@@ -125,6 +158,10 @@ public:
     void showReservationsForCustomer(int customerID);
 
     void clearReservations();
+
+    bool getBookingConfirmation(
+        int reservationID,
+        BookingConfirmationRecord &confirmation);
 
     // PAYMENTS TABLE
     double getFlightPriceForReservation(int reservationID);

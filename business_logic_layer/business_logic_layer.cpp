@@ -9,7 +9,6 @@ using namespace std;
 
 #include "business_logic_layer.h"
 
-
 // ---------------- FLIGHT ----------------
 
 void Business::deleteLastEntry()
@@ -20,13 +19,12 @@ void Business::deleteLastEntry()
     cout << "Deleted last flight" << endl;
 }
 
-
 void Business::addFlight(
     int flightID,
-    const string& airline,
-    const string& origin,
-    const string& destination,
-    const string& date,
+    const string &airline,
+    const string &origin,
+    const string &destination,
+    const string &date,
     double price,
     int totalSeats)
 {
@@ -40,12 +38,10 @@ void Business::addFlight(
         date,
         price,
         totalSeats,
-        availableSeats
-    );
+        availableSeats);
 }
 
-
-void Business::addFlight(Flight& flight)
+void Business::addFlight(Flight &flight)
 {
     int flightID = flight.getFlightID();
     string airline = flight.getAirline();
@@ -64,37 +60,33 @@ void Business::addFlight(Flight& flight)
         date,
         price,
         totalSeats,
-        availableSeats
-    );
+        availableSeats);
 }
-
 
 void Business::showFlights()
 {
     d.showFlights();
 }
 
-
 // Search for flights through the data layer.
 // Data returns FlightRecord objects.
 // Business converts them into Flight domain objects.
 vector<Flight> Business::searchFlights(
-    const string& origin,
-    const string& destination,
-    const string& date,
-    const string& airline)
+    const string &origin,
+    const string &destination,
+    const string &date,
+    const string &airline)
 {
     vector<FlightRecord> records =
         d.searchFlights(
             origin,
             destination,
             date,
-            airline
-        );
+            airline);
 
     vector<Flight> flights;
 
-    for (const FlightRecord& record : records)
+    for (const FlightRecord &record : records)
     {
         flights.push_back(
             Flight(
@@ -105,23 +97,20 @@ vector<Flight> Business::searchFlights(
                 record.date,
                 record.price,
                 record.totalSeats,
-                record.availableSeats
-            )
-        );
+                record.availableSeats));
     }
 
     return flights;
 }
 
-
 // Constructor used when creating a NEW flight.
 // All seats start as available.
 Flight::Flight(
     int flightID,
-    const string& airline,
-    const string& origin,
-    const string& destination,
-    const string& date,
+    const string &airline,
+    const string &origin,
+    const string &destination,
+    const string &date,
     double price,
     int totalSeats)
 
@@ -136,16 +125,15 @@ Flight::Flight(
 {
 }
 
-
 // Constructor used when loading an EXISTING flight
 // from the database.
 // Preserves the actual available-seat count.
 Flight::Flight(
     int flightID,
-    const string& airline,
-    const string& origin,
-    const string& destination,
-    const string& date,
+    const string &airline,
+    const string &origin,
+    const string &destination,
+    const string &date,
     double price,
     int totalSeats,
     int availableSeats)
@@ -161,7 +149,6 @@ Flight::Flight(
 {
 }
 
-
 // Flight getters
 
 int Flight::getFlightID() const
@@ -169,59 +156,50 @@ int Flight::getFlightID() const
     return flightID;
 }
 
-
 string Flight::getAirline() const
 {
     return airline;
 }
-
 
 string Flight::getOrigin() const
 {
     return origin;
 }
 
-
 string Flight::getDestination() const
 {
     return destination;
 }
-
 
 string Flight::getDate() const
 {
     return date;
 }
 
-
 double Flight::getPrice() const
 {
     return price;
 }
-
 
 int Flight::getTotalSeats() const
 {
     return totalSeats;
 }
 
-
 int Flight::getAvailableSeats() const
 {
     return availableSeats;
 }
 
-
 // ---------------- CUSTOMER ----------------
-
 
 // Business rules for a customer before it reaches the database
 bool Business::addCustomer(
     int customerID,
-    const string& firstName,
-    const string& lastName,
-    const string& email,
-    const string& phone)
+    const string &firstName,
+    const string &lastName,
+    const string &email,
+    const string &phone)
 {
     if (customerID <= 0)
     {
@@ -271,18 +249,15 @@ bool Business::addCustomer(
     return true;
 }
 
-
-bool Business::addCustomer(Customer& customer)
+bool Business::addCustomer(Customer &customer)
 {
     return addCustomer(
         customer.getCustomerID(),
         customer.getFirstName(),
         customer.getLastName(),
         customer.getEmail(),
-        customer.getPhone()
-    );
+        customer.getPhone());
 }
-
 
 void Business::showCustomers()
 {
@@ -377,15 +352,14 @@ void Business::deleteCustomer(int customerID)
          << endl;
 }
 
-
 // Customer Constructor
 
 Customer::Customer(
     int customerID,
-    const string& firstName,
-    const string& lastName,
-    const string& email,
-    const string& phone)
+    const string &firstName,
+    const string &lastName,
+    const string &email,
+    const string &phone)
 
     : customerID(customerID),
       firstName(firstName),
@@ -395,7 +369,6 @@ Customer::Customer(
 {
 }
 
-
 // Customer getters/setters
 
 int Customer::getCustomerID() const
@@ -403,51 +376,42 @@ int Customer::getCustomerID() const
     return customerID;
 }
 
-
 string Customer::getFirstName() const
 {
     return firstName;
 }
-
 
 string Customer::getLastName() const
 {
     return lastName;
 }
 
-
 string Customer::getFullName() const
 {
     return firstName + " " + lastName;
 }
-
 
 string Customer::getEmail() const
 {
     return email;
 }
 
-
 string Customer::getPhone() const
 {
     return phone;
 }
 
-
-void Customer::setEmail(const string& email)
+void Customer::setEmail(const string &email)
 {
     this->email = email;
 }
 
-
-void Customer::setPhone(const string& phone)
+void Customer::setPhone(const string &phone)
 {
     this->phone = phone;
 }
 
-
 // ---------------- RESERVATION ----------------
-
 
 // Today's date in YYYY/MM/DD format
 static string todaysDate()
@@ -460,12 +424,10 @@ static string todaysDate()
         buffer,
         sizeof(buffer),
         "%Y/%m/%d",
-        localtime(&now)
-    );
+        localtime(&now));
 
     return string(buffer);
 }
-
 
 // Business rules for booking:
 // customer must exist,
@@ -509,8 +471,7 @@ int Business::bookFlight(
         d.addReservation(
             customerID,
             flightID,
-            todaysDate()
-        );
+            todaysDate());
 
     if (reservationID < 0)
     {
@@ -532,10 +493,10 @@ int Business::bookFlight(
 
 bool Business::updateFlight(
     int flightID,
-    const string& airline,
-    const string& origin,
-    const string& destination,
-    const string& date,
+    const string &airline,
+    const string &origin,
+    const string &destination,
+    const string &date,
     double price,
     int totalSeats)
 {
@@ -610,8 +571,7 @@ bool Business::updateFlight(
             destination,
             date,
             price,
-            totalSeats
-        );
+            totalSeats);
 
     if (!updated)
     {
@@ -712,12 +672,10 @@ bool Business::cancelReservation(int reservationID)
     return true;
 }
 
-
 void Business::showReservations()
 {
     d.showReservations();
 }
-
 
 void Business::showCustomerReservations(int customerID)
 {
@@ -752,12 +710,54 @@ vector<ReservationRecord> Business::getCustomerReservations(
     // from the data layer
     reservations =
         d.getReservationsForCustomer(
-            customerID
-        );
+            customerID);
 
     return reservations;
 }
 
+bool Business::getBookingConfirmation(
+    int reservationID,
+    BookingConfirmationRecord &confirmation)
+{
+    // Reservation ID must be valid
+    if (reservationID <= 0)
+    {
+        cout << "Booking confirmation unavailable: "
+             << "invalid reservation ID"
+             << endl;
+
+        return false;
+    }
+
+    // Make sure the reservation exists
+    string reservationStatus =
+        d.getReservationStatus(
+            reservationID);
+
+    if (reservationStatus.empty())
+    {
+        cout << "Booking confirmation unavailable: "
+             << "no reservation with ID "
+             << reservationID
+             << endl;
+
+        return false;
+    }
+
+    // Ask the data layer for the complete confirmation
+    if (
+        !d.getBookingConfirmation(
+            reservationID,
+            confirmation))
+    {
+        cout << "Booking confirmation could not be retrieved"
+             << endl;
+
+        return false;
+    }
+
+    return true;
+}
 
 // Reservation constructor
 
@@ -765,8 +765,8 @@ Reservation::Reservation(
     int reservationID,
     int customerID,
     int flightID,
-    const string& bookingDate,
-    const string& status)
+    const string &bookingDate,
+    const string &status)
 
     : reservationID(reservationID),
       customerID(customerID),
@@ -776,7 +776,6 @@ Reservation::Reservation(
 {
 }
 
-
 // Reservation getters/setters
 
 int Reservation::getReservationID() const
@@ -784,50 +783,42 @@ int Reservation::getReservationID() const
     return reservationID;
 }
 
-
 int Reservation::getCustomerID() const
 {
     return customerID;
 }
-
 
 int Reservation::getFlightID() const
 {
     return flightID;
 }
 
-
 string Reservation::getBookingDate() const
 {
     return bookingDate;
 }
-
 
 string Reservation::getStatus() const
 {
     return status;
 }
 
-
 bool Reservation::isConfirmed() const
 {
     return status == "CONFIRMED";
 }
-
 
 void Reservation::cancel()
 {
     status = "CANCELLED";
 }
 
-
 // ---------------- PAYMENT ----------------
-
 
 // Card number must contain 13-19 digits.
 // Spaces and dashes are allowed.
 static string cleanCardNumber(
-    const string& cardNumber)
+    const string &cardNumber)
 {
     string digits = "";
 
@@ -845,8 +836,7 @@ static string cleanCardNumber(
 
     if (
         digits.length() < 13 ||
-        digits.length() > 19
-    )
+        digits.length() > 19)
     {
         return "";
     }
@@ -854,30 +844,27 @@ static string cleanCardNumber(
     return digits;
 }
 
-
 // Promo codes are case-insensitive
-static string toUpper(const string& text)
+static string toUpper(const string &text)
 {
     string result = text;
 
-    for (char& c : result)
+    for (char &c : result)
     {
         c =
             (char)toupper(
-                (unsigned char)c
-            );
+                (unsigned char)c);
     }
 
     return result;
 }
 
-
 // Business rules for paying
 int Business::payForReservation(
     int reservationID,
-    const string& method,
-    const string& cardNumber,
-    const string& promoCode)
+    const string &method,
+    const string &cardNumber,
+    const string &promoCode)
 {
     string reservationStatus =
         d.getReservationStatus(reservationID);
@@ -913,8 +900,7 @@ int Business::payForReservation(
 
     if (
         method != "CREDIT" &&
-        method != "DEBIT"
-    )
+        method != "DEBIT")
     {
         cout << "Payment refused: method must be CREDIT or DEBIT"
              << endl;
@@ -935,8 +921,7 @@ int Business::payForReservation(
 
     double price =
         d.getFlightPriceForReservation(
-            reservationID
-        );
+            reservationID);
 
     double discount = 0;
 
@@ -983,8 +968,7 @@ int Business::payForReservation(
             expiryDate,
             maxUses,
             timesUsed,
-            active
-        );
+            active);
 
         if (!promo.isActive())
         {
@@ -1026,8 +1010,7 @@ int Business::payForReservation(
 
     string last4 =
         digits.substr(
-            digits.length() - 4
-        );
+            digits.length() - 4);
 
     int paymentID =
         d.addPayment(
@@ -1037,8 +1020,7 @@ int Business::payForReservation(
             last4,
             todaysDate(),
             code,
-            discount
-        );
+            discount);
 
     if (paymentID < 0)
     {
@@ -1075,12 +1057,10 @@ int Business::payForReservation(
     return paymentID;
 }
 
-
 void Business::showPayments()
 {
     d.showPayments();
 }
-
 
 // Payment constructor
 
@@ -1088,10 +1068,10 @@ Payment::Payment(
     int paymentID,
     int reservationID,
     double amount,
-    const string& method,
-    const string& cardLast4,
-    const string& paymentDate,
-    const string& status)
+    const string &method,
+    const string &cardLast4,
+    const string &paymentDate,
+    const string &status)
 
     : paymentID(paymentID),
       reservationID(reservationID),
@@ -1103,7 +1083,6 @@ Payment::Payment(
 {
 }
 
-
 // Payment getters/setters
 
 int Payment::getPaymentID() const
@@ -1111,66 +1090,55 @@ int Payment::getPaymentID() const
     return paymentID;
 }
 
-
 int Payment::getReservationID() const
 {
     return reservationID;
 }
-
 
 double Payment::getAmount() const
 {
     return amount;
 }
 
-
 string Payment::getMethod() const
 {
     return method;
 }
-
 
 string Payment::getCardLast4() const
 {
     return cardLast4;
 }
 
-
 string Payment::getPaymentDate() const
 {
     return paymentDate;
 }
-
 
 string Payment::getStatus() const
 {
     return status;
 }
 
-
 bool Payment::isPaid() const
 {
     return status == "PAID";
 }
-
 
 void Payment::refund()
 {
     status = "REFUNDED";
 }
 
-
 // ---------------- PROMOTION ----------------
 
-
 // Date must look like YYYY/MM/DD
-static bool isValidDate(const string& date)
+static bool isValidDate(const string &date)
 {
     if (
         date.length() != 10 ||
         date[4] != '/' ||
-        date[7] != '/'
-    )
+        date[7] != '/')
     {
         return false;
     }
@@ -1193,18 +1161,16 @@ static bool isValidDate(const string& date)
         month >= 1 &&
         month <= 12 &&
         day >= 1 &&
-        day <= 31
-    );
+        day <= 31);
 }
-
 
 // Business rules for creating a promotion
 bool Business::addPromotion(
-    const string& code,
-    const string& description,
-    const string& discountType,
+    const string &code,
+    const string &description,
+    const string &discountType,
     double discountValue,
-    const string& expiryDate,
+    const string &expiryDate,
     int maxUses)
 {
     string upperCode =
@@ -1234,8 +1200,7 @@ bool Business::addPromotion(
 
     if (
         upperType != "PERCENT" &&
-        upperType != "FIXED"
-    )
+        upperType != "FIXED")
     {
         cout << "Promotion "
              << upperCode
@@ -1247,11 +1212,8 @@ bool Business::addPromotion(
 
     if (
         discountValue <= 0 ||
-        (
-            upperType == "PERCENT" &&
-            discountValue > 100
-        )
-    )
+        (upperType == "PERCENT" &&
+         discountValue > 100))
     {
         cout << "Promotion "
              << upperCode
@@ -1303,9 +1265,7 @@ bool Business::addPromotion(
             dummyExpiry,
             dummyMax,
             dummyUsed,
-            dummyActive
-        )
-    )
+            dummyActive))
     {
         cout << "Promotion not added: code "
              << upperCode
@@ -1322,9 +1282,7 @@ bool Business::addPromotion(
             upperType,
             discountValue,
             expiryDate,
-            maxUses
-        )
-    )
+            maxUses))
     {
         cout << "Promotion not added"
              << endl;
@@ -1339,9 +1297,8 @@ bool Business::addPromotion(
     return true;
 }
 
-
 bool Business::deactivatePromotion(
-    const string& code)
+    const string &code)
 {
     string upperCode =
         toUpper(code);
@@ -1362,21 +1319,19 @@ bool Business::deactivatePromotion(
     return true;
 }
 
-
 void Business::showPromotions()
 {
     d.showPromotions();
 }
 
-
 // Promotion constructor
 
 Promotion::Promotion(
-    const string& code,
-    const string& description,
-    const string& discountType,
+    const string &code,
+    const string &description,
+    const string &discountType,
     double discountValue,
-    const string& expiryDate,
+    const string &expiryDate,
     int maxUses,
     int timesUsed,
     bool active)
@@ -1392,7 +1347,6 @@ Promotion::Promotion(
 {
 }
 
-
 // Promotion getters
 
 string Promotion::getCode() const
@@ -1400,62 +1354,52 @@ string Promotion::getCode() const
     return code;
 }
 
-
 string Promotion::getDescription() const
 {
     return description;
 }
-
 
 string Promotion::getDiscountType() const
 {
     return discountType;
 }
 
-
 double Promotion::getDiscountValue() const
 {
     return discountValue;
 }
-
 
 string Promotion::getExpiryDate() const
 {
     return expiryDate;
 }
 
-
 int Promotion::getMaxUses() const
 {
     return maxUses;
 }
-
 
 int Promotion::getTimesUsed() const
 {
     return timesUsed;
 }
 
-
 bool Promotion::isActive() const
 {
     return active;
 }
 
-
 bool Promotion::isExpired(
-    const string& today) const
+    const string &today) const
 {
     // Promotion remains valid ON the expiry date.
     return today > expiryDate;
 }
 
-
 bool Promotion::hasUsesLeft() const
 {
     return timesUsed < maxUses;
 }
-
 
 double Promotion::discountFor(
     double price) const
@@ -1471,9 +1415,7 @@ double Promotion::discountFor(
 
         // Round to nearest cent
         discount =
-            (long long)(
-                discount * 100 + 0.5
-            ) / 100.0;
+            (long long)(discount * 100 + 0.5) / 100.0;
     }
     else
     {
@@ -1483,10 +1425,9 @@ double Promotion::discountFor(
 
     // Never discount below $0
     return discount > price
-        ? price
-        : discount;
+               ? price
+               : discount;
 }
-
 
 void Promotion::deactivate()
 {

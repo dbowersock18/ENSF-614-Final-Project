@@ -1,61 +1,230 @@
 #include "booking_view.h"
-#include <QFormLayout>
+
 #include <QVBoxLayout>
 #include <QMessageBox>
 
-BookingView::BookingView(Business &business) : business(business)
+
+// -----------------------------------------------------------------------------
+// CONSTRUCTOR
+// -----------------------------------------------------------------------------
+
+BookingView::BookingView(Business &business)
+    : business(business)
 {
     flightID = -1;
+
+    customerID = -1;
+
     reservationID = -1;
+
     price = 0;
-    flightLabel = new QLabel;
-    customerBox = new QLineEdit;
-    bookButton = new QPushButton("Confirm Booking");
-    paymentButton = new QPushButton("Continue to Payment");
-    backButton = new QPushButton("Back to Search");
 
-    QFormLayout *form = new QFormLayout;
-    form->addRow("Customer ID:", customerBox);
 
-    QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->addWidget(flightLabel);
-    layout->addLayout(form);
-    layout->addWidget(bookButton);
-    layout->addWidget(paymentButton);
+    flightLabel =
+        new QLabel;
+
+
+    bookButton =
+        new QPushButton(
+            "Confirm Booking"
+        );
+
+
+    paymentButton =
+        new QPushButton(
+            "Continue to Payment"
+        );
+
+
+    backButton =
+        new QPushButton(
+            "Back to Search"
+        );
+
+
+    // -------------------------------------------------------------------------
+    // MAIN LAYOUT
+    // -------------------------------------------------------------------------
+
+    QVBoxLayout *layout =
+        new QVBoxLayout(this);
+
+
+    layout->addWidget(
+        flightLabel
+    );
+
+
+    layout->addWidget(
+        bookButton
+    );
+
+
+    layout->addWidget(
+        paymentButton
+    );
+
+
     layout->addStretch();
-    layout->addWidget(backButton);
 
-    connect(bookButton, &QPushButton::clicked, this, &BookingView::createReservation);
+
+    layout->addWidget(
+        backButton
+    );
+
+
+    // -------------------------------------------------------------------------
+    // BUTTON CONNECTION
+    // -------------------------------------------------------------------------
+
+    connect(
+        bookButton,
+        &QPushButton::clicked,
+        this,
+        &BookingView::createReservation
+    );
 }
 
-void BookingView::setFlight(Flight f)
+
+// -----------------------------------------------------------------------------
+// SET SELECTED FLIGHT
+// -----------------------------------------------------------------------------
+
+void BookingView::setFlight(
+    Flight f,
+    int currentCustomerID)
 {
-    flightID = f.getFlightID();
-    price = f.getPrice();
-    flightLabel->setText("Flight " + QString::number(f.getFlightID()) + "\n" + QString::fromStdString(f.getAirline() + ": " + f.getOrigin() + " to " + f.getDestination()) + "\n" + "Date: " + QString::fromStdString(f.getDate()) + "\n" + "Price: $" + QString::number(f.getPrice()));
-    customerBox->clear();
-    bookButton->setEnabled(true);
-    paymentButton->setEnabled(false);
+    flightID =
+        f.getFlightID();
+
+
+    customerID =
+        currentCustomerID;
+
+
+    price =
+        f.getPrice();
+
+
+    // Reset reservation each time a new flight is selected
+    reservationID = -1;
+
+
+    flightLabel->setText(
+        "Flight " +
+        QString::number(
+            f.getFlightID()
+        ) +
+        "\n" +
+
+        QString::fromStdString(
+            f.getAirline() +
+            ": " +
+            f.getOrigin() +
+            " to " +
+            f.getDestination()
+        ) +
+        "\n" +
+
+        "Date: " +
+        QString::fromStdString(
+            f.getDate()
+        ) +
+        "\n" +
+
+        "Price: $" +
+        QString::number(
+            f.getPrice(),
+            'f',
+            2
+        )
+    );
+
+
+    bookButton->setEnabled(
+        true
+    );
+
+
+    paymentButton->setEnabled(
+        false
+    );
 }
+
+
+// -----------------------------------------------------------------------------
+// CREATE RESERVATION
+// -----------------------------------------------------------------------------
 
 void BookingView::createReservation()
 {
-    bool ok;
-    int customerID = customerBox->text().toInt(&ok);
-    if (!ok)
+    // Make sure a valid customer is logged in.
+    if (customerID <= 0)
     {
-        QMessageBox::warning(this, "Invalid Customer", "Please enter a customer ID number.");
+        QMessageBox::warning(
+            this,
+            "Booking Failed",
+            "No customer account is currently logged in."
+        );
+
         return;
     }
 
-    reservationID = business.bookFlight(customerID, flightID);
+
+    // Make sure a flight was selected.
+    if (flightID <= 0)
+    {
+        QMessageBox::warning(
+            this,
+            "Booking Failed",
+            "No flight is currently selected."
+        );
+
+        return;
+    }
+
+
+    // Customer ID is automatically taken from
+    // the currently logged-in customer.
+    reservationID =
+        business.bookFlight(
+            customerID,
+            flightID
+        );
+
+
     if (reservationID == -1)
     {
-        QMessageBox::warning(this, "Booking Failed", "Could not book this flight. Check the customer ID, or the flight may be full.");
+        QMessageBox::warning(
+            this,
+            "Booking Failed",
+            "Could not book this flight. "
+            "The flight may be full or unavailable."
+        );
+
         return;
     }
 
-    bookButton->setEnabled(false);
-    paymentButton->setEnabled(true);
-    QMessageBox::information(this, "Booking Created", "Reservation " + QString::number(reservationID) + " was created. Continue to payment.");
+
+    // Prevent the same booking from being created twice.
+    bookButton->setEnabled(
+        false
+    );
+
+
+    paymentButton->setEnabled(
+        true
+    );
+
+
+    QMessageBox::information(
+        this,
+        "Booking Created",
+        "Reservation " +
+        QString::number(
+            reservationID
+        ) +
+        " was created.\n\n"
+        "Continue to payment to complete the booking."
+    );
 }
