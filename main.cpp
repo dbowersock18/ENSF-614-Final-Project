@@ -6,6 +6,8 @@ using namespace std;
 #include "business_logic_layer/business_logic_layer.h"
 
 // MAIN'S JOB IS TO SET UP THE INTITAL DATABASE CONTENTS FOR DEMO PURPOSES.
+// All other functionality is handled by the business logic layer and data layer and
+// the interaction with the GUI
 int main()
 {
     cout << "========================================" << endl;
