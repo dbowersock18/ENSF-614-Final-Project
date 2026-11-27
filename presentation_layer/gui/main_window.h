@@ -30,7 +30,6 @@ private:
     // -1 means no customer is currently logged in.
     int currentCustomerID;
 
-    bool promotionShown;
 
 
     QStackedWidget *pages;

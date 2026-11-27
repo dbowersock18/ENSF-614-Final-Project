@@ -429,6 +429,45 @@ static string todaysDate()
     return string(buffer);
 }
 
+bool Business::getMonthlyPromotionForDisplay(
+    int customerID,
+    MonthlyPromotionRecord &promotion)
+{
+    if (customerID <= 0)
+    {
+        return false;
+    }
+
+    if (!d.customerExists(customerID))
+    {
+        cout << "Monthly promotion unavailable: "
+             << "customer "
+             << customerID
+             << " does not exist"
+             << endl;
+
+        return false;
+    }
+
+    // Get the actual current date.
+    string actualDate =
+        todaysDate();
+
+    // Simulate the first day of the current month.
+    //
+    // Example:
+    // actualDate    = 2026/11/20
+    // simulatedDate = 2026/11/01
+    string simulatedDate =
+        actualDate.substr(0, 8) +
+        "01";
+
+    return d.getMonthlyPromotionForDisplay(
+        customerID,
+        simulatedDate,
+        promotion);
+}
+
 // Business rules for booking:
 // customer must exist,
 // flight must exist,

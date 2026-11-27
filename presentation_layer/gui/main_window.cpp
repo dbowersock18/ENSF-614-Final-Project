@@ -1,24 +1,6 @@
 #include "main_window.h"
-
+#include <QMessageBox>
 #include <QVBoxLayout>
-
-#include <cstdlib>
-#include <ctime>
-
-// Sample promotions until the business layer
-// selects the monthly promotion.
-QString samplePromotion()
-{
-    QString promotions[3] =
-        {
-            "10% off any flight with code SAVE10",
-            "$50 off your next booking with code FIFTY",
-            "15% off spring flights with code SPRING"};
-
-    srand(time(0));
-
-    return promotions[rand() % 3];
-}
 
 // -----------------------------------------------------------------------------
 // CONSTRUCTOR
@@ -28,8 +10,6 @@ MainWindow::MainWindow()
 {
     setWindowTitle(
         "Flight Reservation System");
-
-    promotionShown = false;
 
     // No customer logged in initially.
     currentCustomerID = -1;
@@ -304,17 +284,70 @@ void MainWindow::login()
 
     showHome();
 
-    if (
-        role == "Customer" &&
-        !promotionShown)
+    if (role == "Customer")
     {
-        PromotionDialog dialog(
-            this,
-            samplePromotion());
+        MonthlyPromotionRecord promotion;
 
-        dialog.exec();
+        bool shouldShow =
+            business.getMonthlyPromotionForDisplay(
+                currentCustomerID,
+                promotion);
 
-        promotionShown = true;
+        if (shouldShow)
+        {
+            QMessageBox::information(
+                this,
+                "Simulation Notice",
+                "For demonstration purposes, the Flight Reservation System "
+                "simulates the current date as the first day of the month "
+                "when checking for monthly promotions.\n\n"
+                "The monthly promotion will still only be shown once "
+                "during the simulated month.");
+            QString promotionMessage;
+
+            promotionMessage +=
+                QString::fromStdString(
+                    promotion.description);
+
+            promotionMessage +=
+                "\n\nPromotion code: " +
+                QString::fromStdString(
+                    promotion.code);
+
+            if (
+                promotion.discountType ==
+                "PERCENT")
+            {
+                promotionMessage +=
+                    "\nDiscount: " +
+                    QString::number(
+                        promotion.discountValue,
+                        'f',
+                        0) +
+                    "% off";
+            }
+            else
+            {
+                promotionMessage +=
+                    "\nDiscount: $" +
+                    QString::number(
+                        promotion.discountValue,
+                        'f',
+                        2) +
+                    " off";
+            }
+
+            promotionMessage +=
+                "\nExpires: " +
+                QString::fromStdString(
+                    promotion.expiryDate);
+
+            PromotionDialog dialog(
+                this,
+                promotionMessage);
+
+            dialog.exec();
+        }
     }
 }
 

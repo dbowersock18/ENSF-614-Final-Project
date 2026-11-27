@@ -113,6 +113,9 @@ public:
     bool deactivatePromotion(const string &code);
 
     void showPromotions();
+    bool getMonthlyPromotionForDisplay(
+        int customerID,
+        MonthlyPromotionRecord &promotion);
 };
 
 // ---------------- FLIGHT ----------------

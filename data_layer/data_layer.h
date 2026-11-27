@@ -70,6 +70,15 @@ struct BookingConfirmationRecord
     double discount;
 };
 
+struct MonthlyPromotionRecord
+{
+    string code;
+    string description;
+    string discountType;
+    double discountValue;
+    string expiryDate;
+};
+
 class Data
 {
 public:
@@ -207,6 +216,11 @@ public:
     void showPromotions();
 
     void clearPromotions();
+
+    bool getMonthlyPromotionForDisplay(
+        int customerID,
+        const string &today,
+        MonthlyPromotionRecord &promotion);
 };
 
 #endif
