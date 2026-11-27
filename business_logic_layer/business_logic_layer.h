@@ -7,14 +7,14 @@
 
 using namespace std;
 
-class Flight; // forward declaration
-class Customer; // forward declaration
+class Flight;      // forward declaration
+class Customer;    // forward declaration
 class Reservation; // forward declaration
-class Payment; // forward declaration
-class Promotion; // forward declaration
+class Payment;     // forward declaration
+class Promotion;   // forward declaration
 
-
-class Business {
+class Business
+{
 public:
     Data d;
 
@@ -23,57 +23,61 @@ public:
 
     void addFlight(
         int flightID,
-        const string& airline,
-        const string& origin,
-        const string& destination,
-        const string& date,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
         double price,
-        int totalSeats
-    );
+        int totalSeats);
 
-    void addFlight(Flight& flight);
+    bool updateFlight(
+        int flightID,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
+        double price,
+        int totalSeats);
+
+    bool deleteFlight(int flightID);
+
+    void addFlight(Flight &flight);
 
     void showFlights();
 
     // Searches flights in the database.
     // Empty strings mean that filter is ignored.
     vector<Flight> searchFlights(
-        const string& origin,
-        const string& destination,
-        const string& date,
-        const string& airline
-    );
-
+        const string &origin,
+        const string &destination,
+        const string &date,
+        const string &airline);
 
     // Customer behaviour
     bool addCustomer(
         int customerID,
-        const string& firstName,
-        const string& lastName,
-        const string& email,
-        const string& phone
-    );
+        const string &firstName,
+        const string &lastName,
+        const string &email,
+        const string &phone);
 
     bool updateCustomer(
         int customerID,
-        const string& firstName,
-        const string& lastName,
-        const string& email,
-        const string& phone
-    );
+        const string &firstName,
+        const string &lastName,
+        const string &email,
+        const string &phone);
 
-    bool addCustomer(Customer& customer);
+    bool addCustomer(Customer &customer);
 
     void showCustomers();
 
     void deleteCustomer(int customerID);
 
-
     // Reservation behaviour
     int bookFlight(
         int customerID,
-        int flightID
-    );
+        int flightID);
 
     bool cancelReservation(int reservationID);
 
@@ -81,37 +85,33 @@ public:
 
     void showCustomerReservations(int customerID);
 
-
     // Payment behaviour
     int payForReservation(
         int reservationID,
-        const string& method,
-        const string& cardNumber,
-        const string& promoCode = ""
-    );
+        const string &method,
+        const string &cardNumber,
+        const string &promoCode = "");
 
     void showPayments();
 
-
     // Promotion behaviour
     bool addPromotion(
-        const string& code,
-        const string& description,
-        const string& discountType,
+        const string &code,
+        const string &description,
+        const string &discountType,
         double discountValue,
-        const string& expiryDate,
-        int maxUses
-    );
+        const string &expiryDate,
+        int maxUses);
 
-    bool deactivatePromotion(const string& code);
+    bool deactivatePromotion(const string &code);
 
     void showPromotions();
 };
 
-
 // ---------------- FLIGHT ----------------
 
-class Flight {
+class Flight
+{
 private:
     int flightID;
     string airline;
@@ -123,31 +123,28 @@ private:
     int availableSeats;
 
 public:
-
     // Constructor used when creating a new flight.
     // Available seats automatically starts at totalSeats.
     Flight(
         int flightID,
-        const string& airline,
-        const string& origin,
-        const string& destination,
-        const string& date,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
         double price,
-        int totalSeats
-    );
+        int totalSeats);
 
     // Constructor used when loading an existing flight
     // from the database.
     Flight(
         int flightID,
-        const string& airline,
-        const string& origin,
-        const string& destination,
-        const string& date,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
         double price,
         int totalSeats,
-        int availableSeats
-    );
+        int availableSeats);
 
     // Getters
     int getFlightID() const;
@@ -167,10 +164,10 @@ public:
     int getAvailableSeats() const;
 };
 
-
 // ---------------- CUSTOMER ----------------
 
-class Customer {
+class Customer
+{
 private:
     int customerID;
     string firstName;
@@ -179,15 +176,13 @@ private:
     string phone;
 
 public:
-
     // Constructor
     Customer(
         int customerID,
-        const string& firstName,
-        const string& lastName,
-        const string& email,
-        const string& phone
-    );
+        const string &firstName,
+        const string &lastName,
+        const string &email,
+        const string &phone);
 
     // Getters
     int getCustomerID() const;
@@ -203,15 +198,15 @@ public:
     string getPhone() const;
 
     // Setters (ID is fixed once created)
-    void setEmail(const string& email);
+    void setEmail(const string &email);
 
-    void setPhone(const string& phone);
+    void setPhone(const string &phone);
 };
-
 
 // ---------------- RESERVATION ----------------
 
-class Reservation {
+class Reservation
+{
 private:
     int reservationID;
     int customerID;
@@ -220,15 +215,13 @@ private:
     string status; // "CONFIRMED" or "CANCELLED"
 
 public:
-
     // Constructor
     Reservation(
         int reservationID,
         int customerID,
         int flightID,
-        const string& bookingDate,
-        const string& status = "CONFIRMED"
-    );
+        const string &bookingDate,
+        const string &status = "CONFIRMED");
 
     // Getters
     int getReservationID() const;
@@ -247,10 +240,10 @@ public:
     void cancel();
 };
 
-
 // ---------------- PAYMENT ----------------
 
-class Payment {
+class Payment
+{
 private:
     int paymentID;
     int reservationID;
@@ -265,17 +258,15 @@ private:
     string status; // "PAID" or "REFUNDED"
 
 public:
-
     // Constructor
     Payment(
         int paymentID,
         int reservationID,
         double amount,
-        const string& method,
-        const string& cardLast4,
-        const string& paymentDate,
-        const string& status = "PAID"
-    );
+        const string &method,
+        const string &cardLast4,
+        const string &paymentDate,
+        const string &status = "PAID");
 
     // Getters
     int getPaymentID() const;
@@ -298,10 +289,10 @@ public:
     void refund();
 };
 
-
 // ---------------- PROMOTION ----------------
 
-class Promotion {
+class Promotion
+{
 private:
     string code;
 
@@ -320,18 +311,16 @@ private:
     bool active;
 
 public:
-
     // Constructor
     Promotion(
-        const string& code,
-        const string& description,
-        const string& discountType,
+        const string &code,
+        const string &description,
+        const string &discountType,
         double discountValue,
-        const string& expiryDate,
+        const string &expiryDate,
         int maxUses,
         int timesUsed = 0,
-        bool active = true
-    );
+        bool active = true);
 
     // Getters
     string getCode() const;
@@ -351,7 +340,7 @@ public:
     bool isActive() const;
 
     // Promotion rules
-    bool isExpired(const string& today) const;
+    bool isExpired(const string &today) const;
 
     bool hasUsesLeft() const;
 
@@ -360,7 +349,6 @@ public:
     // Setter
     void deactivate();
 };
-
 
 // Thoughts on Business Class
 // Classes: Flight, Customer, Reservation, Payment, Promotion

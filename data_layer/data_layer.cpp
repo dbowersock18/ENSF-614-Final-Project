@@ -285,6 +285,149 @@ vector<FlightRecord> Data::searchFlights(
     return flights;
 }
 
+bool Data::updateFlight(
+    int flightID,
+    const string& airline,
+    const string& origin,
+    const string& destination,
+    const string& date,
+    double price,
+    int totalSeats)
+{
+    /*
+        When totalSeats changes, availableSeats must also be adjusted.
+
+        Example:
+
+        Old:
+            totalSeats = 100
+            availableSeats = 80
+
+        This means 20 seats are booked.
+
+        If totalSeats changes to 120:
+            availableSeats becomes 100
+
+        The 20 existing bookings are preserved.
+    */
+
+    const char* sql =
+        "UPDATE Flights "
+        "SET airline = ?, "
+        "origin = ?, "
+        "destination = ?, "
+        "date = ?, "
+        "price = ?, "
+        "availableSeats = availableSeats + (? - totalSeats), "
+        "totalSeats = ? "
+        "WHERE flightID = ? "
+        "AND availableSeats + (? - totalSeats) >= 0;";
+
+    sqlite3_stmt* stmt = nullptr;
+
+    if (sqlite3_prepare_v2(
+            db,
+            sql,
+            -1,
+            &stmt,
+            nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: "
+             << sqlite3_errmsg(db)
+             << endl;
+
+        return false;
+    }
+
+    sqlite3_bind_text(
+        stmt,
+        1,
+        airline.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+    sqlite3_bind_text(
+        stmt,
+        2,
+        origin.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+    sqlite3_bind_text(
+        stmt,
+        3,
+        destination.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+    sqlite3_bind_text(
+        stmt,
+        4,
+        date.c_str(),
+        -1,
+        SQLITE_TRANSIENT
+    );
+
+    sqlite3_bind_double(
+        stmt,
+        5,
+        price
+    );
+
+    // Used when adjusting availableSeats
+    sqlite3_bind_int(
+        stmt,
+        6,
+        totalSeats
+    );
+
+    // New totalSeats
+    sqlite3_bind_int(
+        stmt,
+        7,
+        totalSeats
+    );
+
+    // Flight being updated
+    sqlite3_bind_int(
+        stmt,
+        8,
+        flightID
+    );
+
+    // Used to make sure seat capacity
+    // isn't reduced below booked seats
+    sqlite3_bind_int(
+        stmt,
+        9,
+        totalSeats
+    );
+
+    bool success =
+        (sqlite3_step(stmt) == SQLITE_DONE);
+
+    if (!success)
+    {
+        cout << "SQL Error: "
+             << sqlite3_errmsg(db)
+             << endl;
+
+        sqlite3_finalize(stmt);
+
+        return false;
+    }
+
+    bool flightUpdated =
+        (sqlite3_changes(db) == 1);
+
+    sqlite3_finalize(stmt);
+
+    return flightUpdated;
+}
+
 void Data::deleteLastFlight()
 {
     const char* sql =
@@ -297,6 +440,111 @@ void Data::deleteLastFlight()
 void Data::clearFlights()
 {
     sqlite3_exec(db, "DELETE FROM Flights;", nullptr, nullptr, nullptr);
+}
+
+bool Data::deleteFlight(int flightID)
+{
+    /*
+        Do not delete a flight that has reservations.
+
+        Even cancelled reservations are kept as booking history,
+        so deleting their associated flight would damage that history.
+    */
+
+    const char* checkSql =
+        "SELECT COUNT(*) "
+        "FROM Reservations "
+        "WHERE flightID = ?;";
+
+    sqlite3_stmt* checkStmt = nullptr;
+
+    if (sqlite3_prepare_v2(
+            db,
+            checkSql,
+            -1,
+            &checkStmt,
+            nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: "
+             << sqlite3_errmsg(db)
+             << endl;
+
+        return false;
+    }
+
+    sqlite3_bind_int(
+        checkStmt,
+        1,
+        flightID
+    );
+
+    int reservationCount = 0;
+
+    if (sqlite3_step(checkStmt) == SQLITE_ROW)
+    {
+        reservationCount =
+            sqlite3_column_int(
+                checkStmt,
+                0
+            );
+    }
+
+    sqlite3_finalize(checkStmt);
+
+
+    // Preserve reservation / booking history.
+    if (reservationCount > 0)
+    {
+        return false;
+    }
+
+
+    const char* deleteSql =
+        "DELETE FROM Flights "
+        "WHERE flightID = ?;";
+
+    sqlite3_stmt* deleteStmt = nullptr;
+
+    if (sqlite3_prepare_v2(
+            db,
+            deleteSql,
+            -1,
+            &deleteStmt,
+            nullptr) != SQLITE_OK)
+    {
+        cout << "SQL Error: "
+             << sqlite3_errmsg(db)
+             << endl;
+
+        return false;
+    }
+
+    sqlite3_bind_int(
+        deleteStmt,
+        1,
+        flightID
+    );
+
+    bool success =
+        (sqlite3_step(deleteStmt) == SQLITE_DONE);
+
+    if (!success)
+    {
+        cout << "SQL Error: "
+             << sqlite3_errmsg(db)
+             << endl;
+
+        sqlite3_finalize(deleteStmt);
+
+        return false;
+    }
+
+    bool flightDeleted =
+        (sqlite3_changes(db) == 1);
+
+    sqlite3_finalize(deleteStmt);
+
+    return flightDeleted;
 }
 
 

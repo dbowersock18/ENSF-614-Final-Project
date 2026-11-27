@@ -43,6 +43,19 @@ public:
         int availableSeats
     );
 
+    bool updateFlight(
+        int flightID,
+        const string& airline,
+        const string& origin,
+        const string& destination,
+        const string& date,
+        double price,
+        int totalSeats
+    );
+
+bool deleteFlight(int flightID);
+
+
     void showFlights(); // displays all flights in the database
 
     // Searches flights in the database.

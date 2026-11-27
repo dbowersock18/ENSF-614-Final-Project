@@ -530,6 +530,135 @@ int Business::bookFlight(
     return reservationID;
 }
 
+bool Business::updateFlight(
+    int flightID,
+    const string& airline,
+    const string& origin,
+    const string& destination,
+    const string& date,
+    double price,
+    int totalSeats)
+{
+    // Validate flight ID
+    if (flightID <= 0)
+    {
+        cout << "Flight not updated: flight ID must be positive"
+             << endl;
+
+        return false;
+    }
+
+    // Airline is required
+    if (airline.empty())
+    {
+        cout << "Flight not updated: airline is required"
+             << endl;
+
+        return false;
+    }
+
+    // Origin and destination are required
+    if (origin.empty() || destination.empty())
+    {
+        cout << "Flight not updated: origin and destination are required"
+             << endl;
+
+        return false;
+    }
+
+    // Origin and destination should not be the same
+    if (origin == destination)
+    {
+        cout << "Flight not updated: origin and destination cannot be the same"
+             << endl;
+
+        return false;
+    }
+
+    // Date is required
+    if (date.empty())
+    {
+        cout << "Flight not updated: date is required"
+             << endl;
+
+        return false;
+    }
+
+    // Price must be positive
+    if (price <= 0)
+    {
+        cout << "Flight not updated: price must be greater than 0"
+             << endl;
+
+        return false;
+    }
+
+    // Flight must have at least one seat
+    if (totalSeats <= 0)
+    {
+        cout << "Flight not updated: total seats must be greater than 0"
+             << endl;
+
+        return false;
+    }
+
+    bool updated =
+        d.updateFlight(
+            flightID,
+            airline,
+            origin,
+            destination,
+            date,
+            price,
+            totalSeats
+        );
+
+    if (!updated)
+    {
+        cout << "Flight "
+             << flightID
+             << " could not be updated. "
+             << "The flight may not exist, or the new capacity "
+             << "may be below the number of booked seats."
+             << endl;
+
+        return false;
+    }
+
+    cout << "Updated flight "
+         << flightID
+         << endl;
+
+    return true;
+}
+
+bool Business::deleteFlight(int flightID)
+{
+    if (flightID <= 0)
+    {
+        cout << "Flight not deleted: flight ID must be positive"
+             << endl;
+
+        return false;
+    }
+
+    if (!d.deleteFlight(flightID))
+    {
+        cout << "Flight "
+             << flightID
+             << " could not be deleted. "
+             << "The flight may not exist or it may have reservation history."
+             << endl;
+
+        return false;
+    }
+
+    cout << "Deleted flight "
+         << flightID
+         << endl;
+
+    return true;
+}
 
 bool Business::cancelReservation(int reservationID)
 {
