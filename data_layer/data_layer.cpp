@@ -3094,14 +3094,6 @@ bool Data::getMonthlyPromotionForDisplay(
         return false;
     }
 
-    // The Business layer supplies a simulated first-of-month date.
-    string day = today.substr(8, 2);
-
-    if (day != "01")
-    {
-        return false;
-    }
-
     // Example:
     // today    = 2026/11/01
     // monthKey = 2026/11
@@ -3113,17 +3105,8 @@ bool Data::getMonthlyPromotionForDisplay(
     // -------------------------------------------------------------------------
 
     const char *existingSql =
-        "SELECT "
-        "p.code, "
-        "p.description, "
-        "p.discountType, "
-        "p.discountValue, "
-        "p.expiryDate "
-        "FROM MonthlyPromotionHistory h "
-        "JOIN Promotions p "
-        "ON p.code = h.promoCode "
-        "WHERE h.customerID = ? "
-        "AND h.monthKey = ?;";
+        "SELECT 1 FROM MonthlyPromotionHistory "
+        "WHERE customerID = ? AND monthKey = ?;";
 
 
     sqlite3_stmt *existingStmt = nullptr;
@@ -3163,81 +3146,16 @@ bool Data::getMonthlyPromotionForDisplay(
     );
 
 
-    // If a promotion was already selected this month,
-    // return that same promotion again.
-    if (sqlite3_step(existingStmt) == SQLITE_ROW)
+    // An existing history entry means this customer was already notified.
+    int result = sqlite3_step(existingStmt);
+    sqlite3_finalize(existingStmt);
+
+    if (result != SQLITE_DONE)
     {
-        const unsigned char *code =
-            sqlite3_column_text(
-                existingStmt,
-                0
-            );
-
-
-        const unsigned char *description =
-            sqlite3_column_text(
-                existingStmt,
-                1
-            );
-
-
-        const unsigned char *discountType =
-            sqlite3_column_text(
-                existingStmt,
-                2
-            );
-
-
-        const unsigned char *expiryDate =
-            sqlite3_column_text(
-                existingStmt,
-                4
-            );
-
-
-        promotion.code =
-            code
-                ? reinterpret_cast<const char *>(code)
-                : "";
-
-
-        promotion.description =
-            description
-                ? reinterpret_cast<const char *>(description)
-                : "";
-
-
-        promotion.discountType =
-            discountType
-                ? reinterpret_cast<const char *>(discountType)
-                : "";
-
-
-        promotion.discountValue =
-            sqlite3_column_double(
-                existingStmt,
-                3
-            );
-
-
-        promotion.expiryDate =
-            expiryDate
-                ? reinterpret_cast<const char *>(expiryDate)
-                : "";
-
-
-        sqlite3_finalize(
-            existingStmt
-        );
-
-
-        return true;
+        if (result != SQLITE_ROW)
+            cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        return false;
     }
-
-
-    sqlite3_finalize(
-        existingStmt
-    );
 
 
     // -------------------------------------------------------------------------

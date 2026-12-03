@@ -504,22 +504,9 @@ bool Business::getMonthlyPromotionForDisplay(
         return false;
     }
 
-    // Get the actual current date.
-    string actualDate =
-        todaysDate();
-
-    // Simulate the first day of the current month.
-    //
-    // Example:
-    // actualDate    = 2026/11/20
-    // simulatedDate = 2026/11/01
-    string simulatedDate =
-        actualDate.substr(0, 8) +
-        "01";
-
     return d.getMonthlyPromotionForDisplay(
         customerID,
-        simulatedDate,
+        todaysDate(),
         promotion);
 }
 

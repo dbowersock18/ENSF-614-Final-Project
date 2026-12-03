@@ -23,3 +23,5 @@ and click **Change Flight**. Choose an available flight dated today or later.
 Existing payments remain unchanged.
 
 Flight times use local 24-hour `HH:mm` format. Older flights show "Not set" until updated.
+
+Monthly promotions are shown once per customer, on their first eligible login each month.

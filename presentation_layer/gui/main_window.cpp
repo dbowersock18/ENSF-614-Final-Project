@@ -303,17 +303,6 @@ void MainWindow::login()
 
         if (promotionAvailable)
         {
-            // Explain the simulation used for the project demonstration.
-            QMessageBox::information(
-                this,
-                "Monthly Promotion Simulation",
-                "For demonstration purposes, the Flight Reservation System "
-                "simulates the current date as the first day of the month.\n\n"
-                "The promotion selected for this simulated month will be "
-                "displayed when the customer logs in."
-            );
-
-
             // -------------------------------------------------------------
             // BUILD PROMOTION MESSAGE
             // -------------------------------------------------------------
