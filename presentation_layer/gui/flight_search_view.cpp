@@ -88,7 +88,7 @@ FlightSearchView::FlightSearchView(Business &business)
     // -------------------------------------------------------------------------
 
     resultsTable =
-        new QTableWidget(0, 6);
+        new QTableWidget(0, 8);
 
 
     resultsTable->setHorizontalHeaderLabels(
@@ -98,7 +98,9 @@ FlightSearchView::FlightSearchView(Business &business)
             "To",
             "Date",
             "Price",
-            "Seats Left"
+            "Seats Left",
+            "Departure",
+            "Arrival"
         }
     );
 
@@ -126,7 +128,7 @@ FlightSearchView::FlightSearchView(Business &business)
     resultsTable
         ->horizontalHeader()
         ->setSectionResizeMode(
-            QHeaderView::Stretch
+            QHeaderView::ResizeToContents
         );
 
 
@@ -282,6 +284,11 @@ void FlightSearchView::displayFlights(
                 )
             )
         );
+
+        resultsTable->setItem(i, 6, new QTableWidgetItem(
+            QString::fromStdString(flight.getDepartureTime().empty() ? "Not set" : flight.getDepartureTime())));
+        resultsTable->setItem(i, 7, new QTableWidgetItem(
+            QString::fromStdString(flight.getArrivalTime().empty() ? "Not set" : flight.getArrivalTime())));
     }
 }
 

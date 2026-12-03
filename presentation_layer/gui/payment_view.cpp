@@ -432,6 +432,11 @@ void PaymentView::showBookingConfirmation()
         "\n";
 
 
+    message += "Departure: " + QString::fromStdString(
+        confirmation.departureTime.empty() ? "Not set" : confirmation.departureTime) + "\n";
+    message += "Arrival: " + QString::fromStdString(
+        confirmation.arrivalTime.empty() ? "Not set" : confirmation.arrivalTime) + "\n";
+
     message +=
         "Original Price: $" +
         QString::number(
