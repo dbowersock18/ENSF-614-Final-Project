@@ -12,6 +12,19 @@ using namespace std;
 
 static bool isValidDate(const string &date);
 
+// Times use the 24-hour HH:mm format.
+static bool isValidTime(const string &time)
+{
+    if (time.length() != 5 || time[2] != ':')
+        return false;
+    for (int i : {0, 1, 3, 4})
+    {
+        if (!isdigit((unsigned char)time[i]))
+            return false;
+    }
+    return stoi(time.substr(0, 2)) < 24 && stoi(time.substr(3, 2)) < 60;
+}
+
 // ---------------- FLIGHT ----------------
 
 void Business::deleteLastEntry()
@@ -22,18 +35,25 @@ void Business::deleteLastEntry()
     cout << "Deleted last flight" << endl;
 }
 
-void Business::addFlight(
+bool Business::addFlight(
     int flightID,
     const string &airline,
     const string &origin,
     const string &destination,
     const string &date,
     double price,
-    int totalSeats)
+    int totalSeats,
+    const string &departureTime,
+    const string &arrivalTime)
 {
+    if (!isValidTime(departureTime) || !isValidTime(arrivalTime))
+    {
+        cout << "Flight not added: times must use HH:mm (00:00 to 23:59)" << endl;
+        return false;
+    }
     int availableSeats = totalSeats;
 
-    d.addFlight(
+    return d.addFlight(
         flightID,
         airline,
         origin,
@@ -41,21 +61,31 @@ void Business::addFlight(
         date,
         price,
         totalSeats,
-        availableSeats);
+        availableSeats,
+        departureTime,
+        arrivalTime);
 }
 
-void Business::addFlight(Flight &flight)
+bool Business::addFlight(Flight &flight)
 {
     int flightID = flight.getFlightID();
     string airline = flight.getAirline();
     string origin = flight.getOrigin();
     string destination = flight.getDestination();
     string date = flight.getDate();
+    string departureTime = flight.getDepartureTime();
+    string arrivalTime = flight.getArrivalTime();
     double price = flight.getPrice();
     int totalSeats = flight.getTotalSeats();
     int availableSeats = flight.getAvailableSeats();
 
-    d.addFlight(
+    if (!isValidTime(departureTime) || !isValidTime(arrivalTime))
+    {
+        cout << "Flight not added: times must use HH:mm (00:00 to 23:59)" << endl;
+        return false;
+    }
+
+    return d.addFlight(
         flightID,
         airline,
         origin,
@@ -63,7 +93,9 @@ void Business::addFlight(Flight &flight)
         date,
         price,
         totalSeats,
-        availableSeats);
+        availableSeats,
+        departureTime,
+        arrivalTime);
 }
 
 void Business::showFlights()
@@ -100,7 +132,9 @@ vector<Flight> Business::searchFlights(
                 record.date,
                 record.price,
                 record.totalSeats,
-                record.availableSeats));
+                record.availableSeats,
+                record.departureTime,
+                record.arrivalTime));
     }
 
     return flights;
@@ -115,13 +149,17 @@ Flight::Flight(
     const string &destination,
     const string &date,
     double price,
-    int totalSeats)
+    int totalSeats,
+    const string &departureTime,
+    const string &arrivalTime)
 
     : flightID(flightID),
       airline(airline),
       origin(origin),
       destination(destination),
       date(date),
+      departureTime(departureTime),
+      arrivalTime(arrivalTime),
       price(price),
       totalSeats(totalSeats),
       availableSeats(totalSeats)
@@ -139,13 +177,17 @@ Flight::Flight(
     const string &date,
     double price,
     int totalSeats,
-    int availableSeats)
+    int availableSeats,
+    const string &departureTime,
+    const string &arrivalTime)
 
     : flightID(flightID),
       airline(airline),
       origin(origin),
       destination(destination),
       date(date),
+      departureTime(departureTime),
+      arrivalTime(arrivalTime),
       price(price),
       totalSeats(totalSeats),
       availableSeats(availableSeats)
@@ -177,6 +219,16 @@ string Flight::getDestination() const
 string Flight::getDate() const
 {
     return date;
+}
+
+string Flight::getDepartureTime() const
+{
+    return departureTime;
+}
+
+string Flight::getArrivalTime() const
+{
+    return arrivalTime;
 }
 
 double Flight::getPrice() const
@@ -540,8 +592,16 @@ bool Business::updateFlight(
     const string &destination,
     const string &date,
     double price,
-    int totalSeats)
+    int totalSeats,
+    const string &departureTime,
+    const string &arrivalTime)
 {
+    if (!isValidTime(departureTime) || !isValidTime(arrivalTime))
+    {
+        cout << "Flight not updated: times must use HH:mm (00:00 to 23:59)" << endl;
+        return false;
+    }
+
     // Validate flight ID
     if (flightID <= 0)
     {
@@ -613,7 +673,9 @@ bool Business::updateFlight(
             destination,
             date,
             price,
-            totalSeats);
+            totalSeats,
+            departureTime,
+            arrivalTime);
 
     if (!updated)
     {

@@ -39,7 +39,7 @@ CustomerView::CustomerView(Business &business)
 
 
     reservationTable =
-        new QTableWidget(0, 8);
+        new QTableWidget(0, 10);
     reservationTable->setMinimumHeight(200);
 
 
@@ -52,7 +52,9 @@ CustomerView::CustomerView(Business &business)
             "Destination",
             "Flight Date",
             "Booking Date",
-            "Status"
+            "Status",
+            "Departure",
+            "Arrival"
         }
     );
 
@@ -75,7 +77,7 @@ CustomerView::CustomerView(Business &business)
     reservationTable
         ->horizontalHeader()
         ->setSectionResizeMode(
-            QHeaderView::Stretch
+            QHeaderView::ResizeToContents
         );
 
 
@@ -621,6 +623,11 @@ void CustomerView::refreshReservations()
                 )
             )
         );
+
+        reservationTable->setItem(i, 8, new QTableWidgetItem(
+            QString::fromStdString(reservation.departureTime.empty() ? "Not set" : reservation.departureTime)));
+        reservationTable->setItem(i, 9, new QTableWidgetItem(
+            QString::fromStdString(reservation.arrivalTime.empty() ? "Not set" : reservation.arrivalTime)));
     }
 }
 
@@ -681,13 +688,15 @@ void CustomerView::changeFlight()
             return;
 
         QString message = QString("Change reservation %1 to flight %2?\n"
-            "%3 to %4 on %5\nFare: $%6\n\n"
+            "%3 to %4 on %5\nDeparture: %7  Arrival: %8\nFare: $%6\n\n"
             "Completed payments will remain unchanged.")
             .arg(reservationID).arg(flight->getFlightID())
             .arg(QString::fromStdString(flight->getOrigin()))
             .arg(QString::fromStdString(flight->getDestination()))
             .arg(QString::fromStdString(flight->getDate()))
-            .arg(flight->getPrice(), 0, 'f', 2);
+            .arg(flight->getPrice(), 0, 'f', 2)
+            .arg(QString::fromStdString(flight->getDepartureTime().empty() ? "Not set" : flight->getDepartureTime()))
+            .arg(QString::fromStdString(flight->getArrivalTime().empty() ? "Not set" : flight->getArrivalTime()));
 
         if (QMessageBox::question(&dialog, "Confirm Flight Change", message,
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)

@@ -6,6 +6,7 @@
 #include <QMessageBox>
 #include <QHeaderView>
 #include <QAbstractItemView>
+#include <QScrollArea>
 
 #include <vector>
 #include <string>
@@ -29,7 +30,7 @@ AdminView::AdminView(Business &business)
 
 
     flightTable =
-        new QTableWidget(0, 8);
+        new QTableWidget(0, 10);
 
 
     flightTable->setHorizontalHeaderLabels(
@@ -41,10 +42,14 @@ AdminView::AdminView(Business &business)
             "Date",
             "Price",
             "Total Seats",
-            "Available Seats"
+            "Available Seats",
+            "Departure",
+            "Arrival"
         }
     );
 
+
+    flightTable->setMinimumHeight(200);
 
     // Users can select a whole row
     flightTable->setSelectionBehavior(
@@ -68,7 +73,7 @@ AdminView::AdminView(Business &business)
     flightTable
         ->horizontalHeader()
         ->setSectionResizeMode(
-            QHeaderView::Stretch
+            QHeaderView::ResizeToContents
         );
 
 
@@ -113,6 +118,11 @@ AdminView::AdminView(Business &business)
     dateBox =
         new QLineEdit;
 
+    departureTimeBox = new QLineEdit;
+    arrivalTimeBox = new QLineEdit;
+    departureTimeBox->setPlaceholderText("e.g. 09:30");
+    arrivalTimeBox->setPlaceholderText("e.g. 12:00");
+
     priceBox =
         new QLineEdit;
 
@@ -153,6 +163,9 @@ AdminView::AdminView(Business &business)
         dateBox
     );
 
+    addForm->addRow("Departure (HH:mm):", departureTimeBox);
+    addForm->addRow("Arrival (HH:mm):", arrivalTimeBox);
+
     addForm->addRow(
         "Price:",
         priceBox
@@ -190,6 +203,11 @@ AdminView::AdminView(Business &business)
 
     updateDateBox =
         new QLineEdit;
+
+    updateDepartureTimeBox = new QLineEdit;
+    updateArrivalTimeBox = new QLineEdit;
+    updateDepartureTimeBox->setPlaceholderText("e.g. 09:30");
+    updateArrivalTimeBox->setPlaceholderText("e.g. 12:00");
 
     updatePriceBox =
         new QLineEdit;
@@ -230,6 +248,9 @@ AdminView::AdminView(Business &business)
         "Date (YYYY/MM/DD):",
         updateDateBox
     );
+
+    updateForm->addRow("Departure (HH:mm):", updateDepartureTimeBox);
+    updateForm->addRow("Arrival (HH:mm):", updateArrivalTimeBox);
 
     updateForm->addRow(
         "Price:",
@@ -288,8 +309,14 @@ AdminView::AdminView(Business &business)
     // MAIN LAYOUT
     // -------------------------------------------------------------------------
 
-    QVBoxLayout *layout =
-        new QVBoxLayout(this);
+    QVBoxLayout *outerLayout = new QVBoxLayout(this);
+    QScrollArea *scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    QWidget *content = new QWidget;
+    QVBoxLayout *layout = new QVBoxLayout(content);
+    scroll->setWidget(content);
+    outerLayout->addWidget(scroll);
+    outerLayout->addWidget(backButton);
 
 
     // Flight table at the top
@@ -314,11 +341,6 @@ AdminView::AdminView(Business &business)
 
 
     layout->addStretch();
-
-
-    layout->addWidget(
-        backButton
-    );
 
 
     // -------------------------------------------------------------------------
@@ -498,6 +520,11 @@ void AdminView::refreshFlights()
                 )
             )
         );
+
+        flightTable->setItem(i, 8, new QTableWidgetItem(
+            QString::fromStdString(flight.getDepartureTime().empty() ? "Not set" : flight.getDepartureTime())));
+        flightTable->setItem(i, 9, new QTableWidgetItem(
+            QString::fromStdString(flight.getArrivalTime().empty() ? "Not set" : flight.getArrivalTime())));
     }
 }
 
@@ -604,15 +631,24 @@ void AdminView::addFlight()
     }
 
 
-    business.addFlight(
+    bool added = business.addFlight(
         id,
         airline,
         origin,
         destination,
         date,
         price,
-        seats
+        seats,
+        departureTimeBox->text().trimmed().toStdString(),
+        arrivalTimeBox->text().trimmed().toStdString()
     );
+
+    if (!added)
+    {
+        QMessageBox::warning(this, "Flight Not Added",
+            "Check that the ID is unused and both times use HH:mm (00:00 to 23:59).");
+        return;
+    }
 
 
     QMessageBox::information(
@@ -630,6 +666,8 @@ void AdminView::addFlight()
     originBox->clear();
     destinationBox->clear();
     dateBox->clear();
+    departureTimeBox->clear();
+    arrivalTimeBox->clear();
     priceBox->clear();
     seatsBox->clear();
 
@@ -721,7 +759,9 @@ void AdminView::updateFlight()
             destination,
             date,
             price,
-            seats
+            seats,
+            updateDepartureTimeBox->text().trimmed().toStdString(),
+            updateArrivalTimeBox->text().trimmed().toStdString()
         );
 
 
@@ -732,6 +772,7 @@ void AdminView::updateFlight()
             "Flight Not Updated",
             "The flight could not be updated. "
             "Check the flight ID and flight information. "
+            "Both times must use HH:mm (00:00 to 23:59). "
             "The total seat count also cannot be reduced "
             "below the number of seats already booked."
         );
@@ -755,6 +796,8 @@ void AdminView::updateFlight()
     updateOriginBox->clear();
     updateDestinationBox->clear();
     updateDateBox->clear();
+    updateDepartureTimeBox->clear();
+    updateArrivalTimeBox->clear();
     updatePriceBox->clear();
     updateSeatsBox->clear();
 
