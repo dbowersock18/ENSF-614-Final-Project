@@ -6,8 +6,11 @@ using namespace std;
 #include <ctime>
 #include <cctype>
 #include <iomanip>
+#include <cmath>
 
 #include "business_logic_layer.h"
+
+static bool isValidDate(const string &date);
 
 // ---------------- FLIGHT ----------------
 
@@ -711,6 +714,61 @@ bool Business::cancelReservation(int reservationID)
     return true;
 }
 
+bool Business::customerExists(int customerID)
+{
+    return customerID > 0 && d.customerExists(customerID);
+}
+
+bool Business::modifyReservation(
+    int customerID, int reservationID, int newFlightID, string &error)
+{
+    error.clear();
+    BookingConfirmationRecord reservation{};
+    FlightRecord flight{};
+
+    if (!d.getBookingConfirmation(reservationID, reservation) ||
+        reservation.customerID != customerID)
+    {
+        error = "The reservation was not found for this customer.";
+        return false;
+    }
+
+    if (reservation.reservationStatus != "CONFIRMED" ||
+        reservation.flightID == newFlightID)
+    {
+        error = "Select an active reservation and a different flight.";
+        return false;
+    }
+
+    if (!d.getFlight(newFlightID, flight) || flight.availableSeats <= 0)
+    {
+        error = "The replacement flight is unavailable or full.";
+        return false;
+    }
+
+    string today = todaysDate();
+    if (!isValidDate(reservation.flightDate) || !isValidDate(flight.date) ||
+        reservation.flightDate < today || flight.date < today)
+    {
+        error = "Both flights must have valid dates today or in the future.";
+        return false;
+    }
+
+    if (!isfinite(flight.price) || flight.price <= 0)
+    {
+        error = "The replacement flight fare is invalid.";
+        return false;
+    }
+
+    if (!d.modifyReservation(reservationID, reservation.flightID, newFlightID))
+    {
+        error = "The change could not be saved. No changes were made.";
+        return false;
+    }
+
+    return true;
+}
+
 void Business::showReservations()
 {
     d.showReservations();
@@ -1196,11 +1254,14 @@ static bool isValidDate(const string &date)
     int day =
         stoi(date.substr(8, 2));
 
-    return (
-        month >= 1 &&
-        month <= 12 &&
-        day >= 1 &&
-        day <= 31);
+    if (month < 1 || month > 12 || day < 1)
+        return false;
+
+    int year = stoi(date.substr(0, 4));
+    int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0))
+        days[1] = 29;
+    return year > 0 && day <= days[month - 1];
 }
 
 // Business rules for creating a promotion

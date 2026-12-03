@@ -109,6 +109,8 @@ public:
 
     bool deleteFlight(int flightID);
 
+    bool getFlight(int flightID, FlightRecord &flight);
+
     void showFlights(); // displays all flights in the database
 
     // Searches flights in the database.
@@ -159,6 +161,9 @@ public:
     string getReservationStatus(int reservationID);
 
     bool cancelReservation(int reservationID);
+
+    bool modifyReservation(
+        int reservationID, int oldFlightID, int newFlightID);
 
     int countActiveReservations(int customerID);
 

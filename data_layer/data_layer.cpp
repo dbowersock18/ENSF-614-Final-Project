@@ -260,6 +260,33 @@ int printCallback(
 }
 
 
+bool Data::getFlight(int flightID, FlightRecord &flight)
+{
+    const char *sql =
+        "SELECT flightID, airline, origin, destination, date, price, totalSeats, "
+        "availableSeats FROM Flights WHERE flightID = ?;";
+    sqlite3_stmt *stmt = nullptr;
+
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+
+    sqlite3_bind_int(stmt, 1, flightID);
+    bool found = (sqlite3_step(stmt) == SQLITE_ROW);
+    if (found)
+    {
+        flight.flightID = sqlite3_column_int(stmt, 0);
+        flight.airline = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
+        flight.origin = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2));
+        flight.destination = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 3));
+        flight.date = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 4));
+        flight.price = sqlite3_column_double(stmt, 5);
+        flight.totalSeats = sqlite3_column_int(stmt, 6);
+        flight.availableSeats = sqlite3_column_int(stmt, 7);
+    }
+    sqlite3_finalize(stmt);
+    return found;
+}
+
 void Data::showFlights()
 {
     const char *sql =
@@ -1705,6 +1732,64 @@ bool Data::cancelReservation(
     return true;
 }
 
+
+bool Data::modifyReservation(
+    int reservationID, int oldFlightID, int newFlightID)
+{
+    if (sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr) != SQLITE_OK)
+        return false;
+
+    sqlite3_stmt *stmt = nullptr;
+    bool ok = sqlite3_prepare_v2(db,
+        "UPDATE Flights SET availableSeats = availableSeats - 1 "
+        "WHERE flightID = ? AND availableSeats > 0;",
+        -1, &stmt, nullptr) == SQLITE_OK;
+    if (ok)
+    {
+        sqlite3_bind_int(stmt, 1, newFlightID);
+        ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+    }
+    sqlite3_finalize(stmt);
+    stmt = nullptr;
+
+    // Return the original seat only if taking the replacement seat succeeded.
+    if (ok)
+    {
+        ok = sqlite3_prepare_v2(db,
+            "UPDATE Flights SET availableSeats = availableSeats + 1 "
+            "WHERE flightID = ? AND availableSeats < totalSeats;",
+            -1, &stmt, nullptr) == SQLITE_OK;
+        if (ok)
+        {
+            sqlite3_bind_int(stmt, 1, oldFlightID);
+            ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+        }
+        sqlite3_finalize(stmt);
+        stmt = nullptr;
+    }
+
+    if (ok)
+    {
+        ok = sqlite3_prepare_v2(db,
+            "UPDATE Reservations SET flightID = ? WHERE reservationID = ? "
+            "AND flightID = ? AND status = 'CONFIRMED';",
+            -1, &stmt, nullptr) == SQLITE_OK;
+        if (ok)
+        {
+            sqlite3_bind_int(stmt, 1, newFlightID);
+            sqlite3_bind_int(stmt, 2, reservationID);
+            sqlite3_bind_int(stmt, 3, oldFlightID);
+            ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+        }
+        sqlite3_finalize(stmt);
+    }
+
+    if (ok && sqlite3_exec(db, "COMMIT;", nullptr, nullptr, nullptr) == SQLITE_OK)
+        return true;
+
+    sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+    return false;
+}
 
 int Data::countActiveReservations(
     int customerID)

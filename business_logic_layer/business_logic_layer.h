@@ -81,6 +81,11 @@ public:
 
     bool cancelReservation(int reservationID);
 
+    bool customerExists(int customerID);
+
+    bool modifyReservation(
+        int customerID, int reservationID, int newFlightID, string &error);
+
     void showReservations();
 
     void showCustomerReservations(int customerID);
