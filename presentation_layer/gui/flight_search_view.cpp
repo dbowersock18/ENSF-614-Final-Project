@@ -1,105 +1,417 @@
 #include "flight_search_view.h"
+
 #include <QVBoxLayout>
 #include <QFormLayout>
 #include <QMessageBox>
+#include <QHeaderView>
+#include <QAbstractItemView>
 
-// sample flights for testing until the business layer can search the database
-// sample flights (same as the test data in main.cpp) until the business layer can search the database
-std::vector<Flight> sampleSearch(string origin, string destination, string date, string airline)
+#include <string>
+#include <vector>
+
+using namespace std;
+
+
+// -----------------------------------------------------------------------------
+// CONSTRUCTOR
+// -----------------------------------------------------------------------------
+
+FlightSearchView::FlightSearchView(Business &business)
+    : business(business)
 {
-    std::vector<Flight> all;
-    all.push_back(Flight(1, "WestJet", "Calgary", "Edmonton", "2026/11/06", 400, 100));
-    all.push_back(Flight(3, "Air Canada", "Calgary", "Vancouver", "2026/12/01", 250, 1));
-    all.push_back(Flight(3, "WestJet", "Calgary", "Vancouver", "2026/12/02", 230, 80));
-    all.push_back(Flight(4, "Air Canada", "Edmonton", "Toronto", "2026/12/03", 400, 150));
+    // -------------------------------------------------------------------------
+    // SEARCH INPUTS
+    // -------------------------------------------------------------------------
 
-    std::vector<Flight> found;
-    for (int i = 0; i < all.size(); i++)
-    {
-        Flight f = all[i];
-        if (f.getOrigin() == origin && f.getDestination() == destination && (date == "" || f.getDate() == date) && (airline == "" || f.getAirline() == airline))
-        {
-            found.push_back(f);
-        }
-    }
-    return found;
-}
-
-FlightSearchView::FlightSearchView(Business &business) : business(business)
-{
     originBox = new QLineEdit;
+
     destinationBox = new QLineEdit;
+
     dateBox = new QLineEdit;
+
     airlineBox = new QLineEdit;
+
+
+    // Helpful placeholder text
+    originBox->setPlaceholderText("e.g. Calgary");
+
+    destinationBox->setPlaceholderText("e.g. Vancouver");
+
+    dateBox->setPlaceholderText("e.g. 2026/12/01");
+
+    airlineBox->setPlaceholderText("e.g. WestJet");
+
+
+    // -------------------------------------------------------------------------
+    // SEARCH FORM
+    // -------------------------------------------------------------------------
+
     QFormLayout *form = new QFormLayout;
-    form->addRow("Origin:", originBox);
-    form->addRow("Destination:", destinationBox);
-    form->addRow("Date (YYYY/MM/DD):", dateBox);
-    form->addRow("Airline (optional):", airlineBox);
 
-    QPushButton *searchButton = new QPushButton("Search");
-    resultsTable = new QTableWidget(0, 6);
-    resultsTable->setHorizontalHeaderLabels({"Airline", "From", "To", "Date", "Price", "Seats Left"});
-    resultsTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    selectButton = new QPushButton("Book Selected Flight");
-    backButton = new QPushButton("Back");
+    form->addRow(
+        "Origin:",
+        originBox
+    );
 
-    QVBoxLayout *layout = new QVBoxLayout(this);
+    form->addRow(
+        "Destination:",
+        destinationBox
+    );
+
+    form->addRow(
+        "Date (YYYY/MM/DD):",
+        dateBox
+    );
+
+    form->addRow(
+        "Airline (optional):",
+        airlineBox
+    );
+
+
+    // -------------------------------------------------------------------------
+    // BUTTONS
+    // -------------------------------------------------------------------------
+
+    QPushButton *searchButton =
+        new QPushButton("Search");
+
+    selectButton =
+        new QPushButton("Book Selected Flight");
+
+    backButton =
+        new QPushButton("Back");
+
+
+    // -------------------------------------------------------------------------
+    // RESULTS TABLE
+    // -------------------------------------------------------------------------
+
+    resultsTable =
+        new QTableWidget(0, 6);
+
+
+    resultsTable->setHorizontalHeaderLabels(
+        {
+            "Airline",
+            "From",
+            "To",
+            "Date",
+            "Price",
+            "Seats Left"
+        }
+    );
+
+
+    // Select entire rows
+    resultsTable->setSelectionBehavior(
+        QAbstractItemView::SelectRows
+    );
+
+
+    // Only allow one flight to be selected
+    resultsTable->setSelectionMode(
+        QAbstractItemView::SingleSelection
+    );
+
+
+    // The user should not edit database information
+    // directly inside the table.
+    resultsTable->setEditTriggers(
+        QAbstractItemView::NoEditTriggers
+    );
+
+
+    // Stretch columns across the available table width.
+    resultsTable
+        ->horizontalHeader()
+        ->setSectionResizeMode(
+            QHeaderView::Stretch
+        );
+
+
+    // -------------------------------------------------------------------------
+    // MAIN LAYOUT
+    // -------------------------------------------------------------------------
+
+    QVBoxLayout *layout =
+        new QVBoxLayout(this);
+
+
     layout->addLayout(form);
+
     layout->addWidget(searchButton);
+
     layout->addWidget(resultsTable);
+
     layout->addWidget(selectButton);
+
     layout->addWidget(backButton);
 
-    connect(searchButton, &QPushButton::clicked, this, &FlightSearchView::submitSearch);
+
+    // -------------------------------------------------------------------------
+    // SEARCH BUTTON
+    // -------------------------------------------------------------------------
+
+    connect(
+        searchButton,
+        &QPushButton::clicked,
+        this,
+        &FlightSearchView::submitSearch
+    );
+
+
+    // -------------------------------------------------------------------------
+    // LOAD ALL FLIGHTS FROM DATABASE
+    //
+    // Empty search fields mean no filter is applied.
+    // Therefore this loads every flight when the window first opens.
+    // -------------------------------------------------------------------------
+
+    results =
+        business.searchFlights(
+            "",
+            "",
+            "",
+            ""
+        );
+
+
+    displayFlights(results);
 }
+
+
+// -----------------------------------------------------------------------------
+// DISPLAY FLIGHTS
+//
+// Takes Flight objects returned by the business layer and displays them in the
+// Qt table.
+// -----------------------------------------------------------------------------
+
+void FlightSearchView::displayFlights(
+    const std::vector<Flight>& flights)
+{
+    // Remove old table contents.
+    resultsTable->clearContents();
+
+
+    // Set number of rows based on number of flights.
+    resultsTable->setRowCount(
+        static_cast<int>(flights.size())
+    );
+
+
+    for (int i = 0;
+         i < static_cast<int>(flights.size());
+         i++)
+    {
+        const Flight& flight =
+            flights[i];
+
+
+        // Airline
+        resultsTable->setItem(
+            i,
+            0,
+            new QTableWidgetItem(
+                QString::fromStdString(
+                    flight.getAirline()
+                )
+            )
+        );
+
+
+        // Origin
+        resultsTable->setItem(
+            i,
+            1,
+            new QTableWidgetItem(
+                QString::fromStdString(
+                    flight.getOrigin()
+                )
+            )
+        );
+
+
+        // Destination
+        resultsTable->setItem(
+            i,
+            2,
+            new QTableWidgetItem(
+                QString::fromStdString(
+                    flight.getDestination()
+                )
+            )
+        );
+
+
+        // Date
+        resultsTable->setItem(
+            i,
+            3,
+            new QTableWidgetItem(
+                QString::fromStdString(
+                    flight.getDate()
+                )
+            )
+        );
+
+
+        // Price
+        resultsTable->setItem(
+            i,
+            4,
+            new QTableWidgetItem(
+                "$" +
+                QString::number(
+                    flight.getPrice(),
+                    'f',
+                    2
+                )
+            )
+        );
+
+
+        // Seats remaining
+        resultsTable->setItem(
+            i,
+            5,
+            new QTableWidgetItem(
+                QString::number(
+                    flight.getAvailableSeats()
+                )
+            )
+        );
+    }
+}
+
+
+// -----------------------------------------------------------------------------
+// SEARCH FLIGHTS
+//
+// Reads the search criteria from the GUI and passes those values through the
+// business layer to the database.
+// -----------------------------------------------------------------------------
 
 void FlightSearchView::submitSearch()
 {
-    string origin = originBox->text().toStdString();
-    string destination = destinationBox->text().toStdString();
-    string date = dateBox->text().toStdString();
-    string airline = airlineBox->text().toStdString();
+    string origin =
+        originBox
+            ->text()
+            .trimmed()
+            .toStdString();
 
-    if (origin == "" || destination == "")
-    {
-        QMessageBox::warning(this, "Invalid Search", "Please enter an origin and a destination.");
-        return;
-    }
 
-    results = sampleSearch(origin, destination, date, airline);
-    resultsTable->setRowCount(results.size());
-    if (results.size() == 0)
-    {
-        QMessageBox::information(this, "No Flights", "No flights match your search.");
-        return;
-    }
+    string destination =
+        destinationBox
+            ->text()
+            .trimmed()
+            .toStdString();
 
-    for (int i = 0; i < results.size(); i++)
+
+    string date =
+        dateBox
+            ->text()
+            .trimmed()
+            .toStdString();
+
+
+    string airline =
+        airlineBox
+            ->text()
+            .trimmed()
+            .toStdString();
+
+
+    // -------------------------------------------------------------------------
+    // SEARCH DATABASE THROUGH BUSINESS LAYER
+    //
+    // Empty fields are allowed.
+    // This means users can search using any combination of:
+    //
+    // origin
+    // destination
+    // date
+    // airline
+    //
+    // If every field is empty, all flights are returned.
+    // -------------------------------------------------------------------------
+
+    results =
+        business.searchFlights(
+            origin,
+            destination,
+            date,
+            airline
+        );
+
+
+    // Display search results.
+    displayFlights(results);
+
+
+    // Tell user if no flights were found.
+    if (results.empty())
     {
-        Flight f = results[i];
-        resultsTable->setItem(i, 0, new QTableWidgetItem(QString::fromStdString(f.getAirline())));
-        resultsTable->setItem(i, 1, new QTableWidgetItem(QString::fromStdString(f.getOrigin())));
-        resultsTable->setItem(i, 2, new QTableWidgetItem(QString::fromStdString(f.getDestination())));
-        resultsTable->setItem(i, 3, new QTableWidgetItem(QString::fromStdString(f.getDate())));
-        resultsTable->setItem(i, 4, new QTableWidgetItem("$" + QString::number(f.getPrice())));
-        resultsTable->setItem(i, 5, new QTableWidgetItem(QString::number(f.getAvailableSeats())));
+        QMessageBox::information(
+            this,
+            "No Flights",
+            "No flights match your search."
+        );
     }
 }
 
-// returns the selected flight, or nullptr if none is selected or it is full
+
+// -----------------------------------------------------------------------------
+// SELECT FLIGHT
+//
+// Returns the Flight object corresponding to the currently selected row.
+// -----------------------------------------------------------------------------
+
 Flight *FlightSearchView::selectedFlight()
 {
-    int row = resultsTable->currentRow();
+    int row =
+        resultsTable->currentRow();
+
+
+    // No flight selected.
     if (row < 0)
     {
-        QMessageBox::warning(this, "No Flight Selected", "Please select a flight from the list.");
+        QMessageBox::warning(
+            this,
+            "No Flight Selected",
+            "Please select a flight from the list."
+        );
+
         return nullptr;
     }
-    if (results[row].getAvailableSeats() == 0)
+
+
+    // Extra bounds check.
+    if (
+        row >=
+        static_cast<int>(results.size())
+    )
     {
-        QMessageBox::warning(this, "Flight Full", "This flight has no seats left.");
         return nullptr;
     }
+
+
+    // Do not allow booking a full flight.
+    if (
+        results[row]
+            .getAvailableSeats() == 0
+    )
+    {
+        QMessageBox::warning(
+            this,
+            "Flight Full",
+            "This flight has no seats left."
+        );
+
+        return nullptr;
+    }
+
+
     return &results[row];
 }

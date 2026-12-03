@@ -4,7 +4,10 @@
 #include <QWidget>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QTableWidget>
+
 #include "business_logic_layer.h"
+
 
 class AdminView : public QWidget
 {
@@ -15,6 +18,17 @@ public:
 
 private:
     Business &business;
+
+
+    // ---------------- FLIGHT TABLE ----------------
+
+    QTableWidget *flightTable;
+
+    void refreshFlights();
+
+
+    // ---------------- ADD FLIGHT ----------------
+
     QLineEdit *idBox;
     QLineEdit *airlineBox;
     QLineEdit *originBox;
@@ -23,7 +37,29 @@ private:
     QLineEdit *priceBox;
     QLineEdit *seatsBox;
 
+
+    // ---------------- UPDATE FLIGHT ----------------
+
+    QLineEdit *updateIdBox;
+    QLineEdit *updateAirlineBox;
+    QLineEdit *updateOriginBox;
+    QLineEdit *updateDestinationBox;
+    QLineEdit *updateDateBox;
+    QLineEdit *updatePriceBox;
+    QLineEdit *updateSeatsBox;
+
+
+    // ---------------- DELETE FLIGHT ----------------
+
+    QLineEdit *deleteIdBox;
+
+
+    // ---------------- METHODS ----------------
+
     void addFlight();
+
+    void updateFlight();
+
     void removeFlight();
 };
 

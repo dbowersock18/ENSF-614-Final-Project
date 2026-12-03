@@ -2,170 +2,366 @@
 #define BUSINESS
 
 #include <string>
-#include "../data_layer//data_layer.h"
+#include <vector>
+#include "../data_layer/data_layer.h"
 
-class Flight; // forward declaration
-class Customer; // forward declaration
+using namespace std;
+
+class Flight;      // forward declaration
+class Customer;    // forward declaration
 class Reservation; // forward declaration
-class Payment; // forward declaration
-class Promotion; // forward declaration
+class Payment;     // forward declaration
+class Promotion;   // forward declaration
 
-class Business{
+class Business
+{
 public:
     Data d;
+
+    // Flight behaviour
     void deleteLastEntry(); // deletes the last entry in the database
-    void addFlight(int flightID, const string& airline, const string& origin, const string& destination, const string& date, double price, int totalSeats); // adds flight to the database if imformation is passed along
-    void addFlight(Flight& flight); // add flight to database if flight object is passed
-    void showFlights(); // shows all flights in the database
+
+    void addFlight(
+        int flightID,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
+        double price,
+        int totalSeats);
+
+    bool updateFlight(
+        int flightID,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
+        double price,
+        int totalSeats);
+
+    bool deleteFlight(int flightID);
+
+    void addFlight(Flight &flight);
+
+    void showFlights();
+
+    // Searches flights in the database.
+    // Empty strings mean that filter is ignored.
+    vector<Flight> searchFlights(
+        const string &origin,
+        const string &destination,
+        const string &date,
+        const string &airline);
 
     // Customer behaviour
-    bool addCustomer(int customerID, const string& firstName, const string& lastName, const string& email, const string& phone); // validates then adds customer, returns false if rejected
-    bool addCustomer(Customer& customer); // add customer to database if customer object is passed
-    void showCustomers(); // shows all customers in the database
-    void deleteCustomer(int customerID); // deletes a customer if they exist and have no active reservations
+    bool addCustomer(
+        int customerID,
+        const string &firstName,
+        const string &lastName,
+        const string &email,
+        const string &phone);
+
+    bool updateCustomer(
+        int customerID,
+        const string &firstName,
+        const string &lastName,
+        const string &email,
+        const string &phone);
+
+    bool addCustomer(Customer &customer);
+
+    void showCustomers();
+
+    void deleteCustomer(int customerID);
 
     // Reservation behaviour
-    int bookFlight(int customerID, int flightID); // books a seat if customer and flight exist and a seat is free, returns reservationID or -1
-    bool cancelReservation(int reservationID); // cancels a confirmed reservation, frees the seat and refunds any payment
-    void showReservations(); // shows all reservations
-    void showCustomerReservations(int customerID); // shows one customer's reservations
+    int bookFlight(
+        int customerID,
+        int flightID);
+
+    bool cancelReservation(int reservationID);
+
+    void showReservations();
+
+    void showCustomerReservations(int customerID);
+
+    vector<ReservationRecord> getCustomerReservations(
+        int customerID);
+
+    bool getBookingConfirmation(
+        int reservationID,
+        BookingConfirmationRecord &confirmation);
 
     // Payment behaviour
-    int payForReservation(int reservationID, const string& method, const string& cardNumber, const string& promoCode = ""); // charges the flight price (minus any promo discount), returns paymentID or -1
-    void showPayments(); // shows all payments
+    int payForReservation(
+        int reservationID,
+        const string &method,
+        const string &cardNumber,
+        const string &promoCode = "");
+
+    void showPayments();
 
     // Promotion behaviour
-    bool addPromotion(const string& code, const string& description, const string& discountType,
-                      double discountValue, const string& expiryDate, int maxUses); // validates then adds a promo code, returns false if rejected
-    bool deactivatePromotion(const string& code); // stops a promo code from being used
-    void showPromotions(); // shows all promotions
+    bool addPromotion(
+        const string &code,
+        const string &description,
+        const string &discountType,
+        double discountValue,
+        const string &expiryDate,
+        int maxUses);
+
+    bool deactivatePromotion(const string &code);
+
+    void showPromotions();
+    bool getMonthlyPromotionForDisplay(
+        int customerID,
+        MonthlyPromotionRecord &promotion);
 };
 
-class Flight {
+// ---------------- FLIGHT ----------------
+
+class Flight
+{
 private:
-    int flightID; 
+    int flightID;
     string airline;
     string destination;
     string origin;
     string date;
     double price;
     int totalSeats;
-    int availableSeats; 
+    int availableSeats;
+
 public:
-    // Constructor
-    Flight (int flightID, const string& airline, const string& origin, const string& destination, const string& date, double price, int totalSeats);
-    // getters and setters
+    // Constructor used when creating a new flight.
+    // Available seats automatically starts at totalSeats.
+    Flight(
+        int flightID,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
+        double price,
+        int totalSeats);
+
+    // Constructor used when loading an existing flight
+    // from the database.
+    Flight(
+        int flightID,
+        const string &airline,
+        const string &origin,
+        const string &destination,
+        const string &date,
+        double price,
+        int totalSeats,
+        int availableSeats);
+
+    // Getters
     int getFlightID() const;
+
     string getAirline() const;
+
     string getOrigin() const;
+
     string getDestination() const;
+
     string getDate() const;
+
     double getPrice() const;
+
     int getTotalSeats() const;
+
     int getAvailableSeats() const;
 };
 
-class Customer {
+// ---------------- CUSTOMER ----------------
+
+class Customer
+{
 private:
     int customerID;
     string firstName;
     string lastName;
     string email;
     string phone;
+
 public:
     // Constructor
-    Customer (int customerID, const string& firstName, const string& lastName, const string& email, const string& phone);
-    // getters
+    Customer(
+        int customerID,
+        const string &firstName,
+        const string &lastName,
+        const string &email,
+        const string &phone);
+
+    // Getters
     int getCustomerID() const;
+
     string getFirstName() const;
+
     string getLastName() const;
+
     string getFullName() const;
+
     string getEmail() const;
+
     string getPhone() const;
-    // setters (ID is fixed once created)
-    void setEmail(const string& email);
-    void setPhone(const string& phone);
+
+    // Setters (ID is fixed once created)
+    void setEmail(const string &email);
+
+    void setPhone(const string &phone);
 };
 
-class Reservation {
+// ---------------- RESERVATION ----------------
+
+class Reservation
+{
 private:
     int reservationID;
     int customerID;
     int flightID;
     string bookingDate;
     string status; // "CONFIRMED" or "CANCELLED"
+
 public:
     // Constructor
-    Reservation (int reservationID, int customerID, int flightID, const string& bookingDate, const string& status = "CONFIRMED");
-    // getters
+    Reservation(
+        int reservationID,
+        int customerID,
+        int flightID,
+        const string &bookingDate,
+        const string &status = "CONFIRMED");
+
+    // Getters
     int getReservationID() const;
+
     int getCustomerID() const;
+
     int getFlightID() const;
+
     string getBookingDate() const;
+
     string getStatus() const;
+
     bool isConfirmed() const;
-    // setters
-    void cancel(); // sets status to CANCELLED
+
+    // Setter
+    void cancel();
 };
 
-class Payment {
+// ---------------- PAYMENT ----------------
+
+class Payment
+{
 private:
     int paymentID;
     int reservationID;
     double amount;
+
     string method; // "CREDIT" or "DEBIT"
-    string cardLast4; // only the last 4 digits are ever kept
+
+    string cardLast4; // only the last 4 digits are kept
+
     string paymentDate;
+
     string status; // "PAID" or "REFUNDED"
+
 public:
     // Constructor
-    Payment (int paymentID, int reservationID, double amount, const string& method, const string& cardLast4, const string& paymentDate, const string& status = "PAID");
-    // getters
+    Payment(
+        int paymentID,
+        int reservationID,
+        double amount,
+        const string &method,
+        const string &cardLast4,
+        const string &paymentDate,
+        const string &status = "PAID");
+
+    // Getters
     int getPaymentID() const;
+
     int getReservationID() const;
+
     double getAmount() const;
+
     string getMethod() const;
+
     string getCardLast4() const;
+
     string getPaymentDate() const;
+
     string getStatus() const;
+
     bool isPaid() const;
-    // setters
-    void refund(); // sets status to REFUNDED
+
+    // Setter
+    void refund();
 };
 
-class Promotion {
+// ---------------- PROMOTION ----------------
+
+class Promotion
+{
 private:
     string code;
+
     string description;
+
     string discountType; // "PERCENT" or "FIXED"
-    double discountValue; // 10 = 10% off (PERCENT) or $10 off (FIXED)
-    string expiryDate; // YYYY/MM/DD, last day the code works
+
+    double discountValue;
+
+    string expiryDate; // YYYY/MM/DD
+
     int maxUses;
+
     int timesUsed;
+
     bool active;
+
 public:
     // Constructor
-    Promotion (const string& code, const string& description, const string& discountType, double discountValue,
-               const string& expiryDate, int maxUses, int timesUsed = 0, bool active = true);
-    // getters
+    Promotion(
+        const string &code,
+        const string &description,
+        const string &discountType,
+        double discountValue,
+        const string &expiryDate,
+        int maxUses,
+        int timesUsed = 0,
+        bool active = true);
+
+    // Getters
     string getCode() const;
+
     string getDescription() const;
+
     string getDiscountType() const;
+
     double getDiscountValue() const;
+
     string getExpiryDate() const;
+
     int getMaxUses() const;
+
     int getTimesUsed() const;
+
     bool isActive() const;
-    // promotion rules
-    bool isExpired(const string& today) const; // true if today is after the expiry date
-    bool hasUsesLeft() const; // true if timesUsed < maxUses
-    double discountFor(double price) const; // dollars off this price (never more than the price)
-    // setters
-    void deactivate(); // sets active to false
+
+    // Promotion rules
+    bool isExpired(const string &today) const;
+
+    bool hasUsesLeft() const;
+
+    double discountFor(double price) const;
+
+    // Setter
+    void deactivate();
 };
 
 // Thoughts on Business Class
-// Classes: Flight, Customer, Reservatoin, Payment, Promotion
+// Classes: Flight, Customer, Reservation, Payment, Promotion
 // Controllers: Booking, Flight, Customer, Promotion
 
-#endif //BUSINESS
+#endif // BUSINESS
