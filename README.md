@@ -21,3 +21,5 @@ Optional: `./build/seed_database` resets the database to demo data.
 As an agent, open **Manage Reservations**, load a customer ID, select a reservation,
 and click **Change Flight**. Choose an available flight dated today or later.
 Existing payments remain unchanged.
+
+Flight times use local 24-hour `HH:mm` format. Older flights show "Not set" until updated.
