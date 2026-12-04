@@ -34,6 +34,8 @@ private:
     QLineEdit *originBox;
     QLineEdit *destinationBox;
     QLineEdit *dateBox;
+    QLineEdit *departureTimeBox;
+    QLineEdit *arrivalTimeBox;
     QLineEdit *priceBox;
     QLineEdit *seatsBox;
 
@@ -45,6 +47,8 @@ private:
     QLineEdit *updateOriginBox;
     QLineEdit *updateDestinationBox;
     QLineEdit *updateDateBox;
+    QLineEdit *updateDepartureTimeBox;
+    QLineEdit *updateArrivalTimeBox;
     QLineEdit *updatePriceBox;
     QLineEdit *updateSeatsBox;
 

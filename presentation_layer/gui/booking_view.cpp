@@ -132,6 +132,12 @@ void BookingView::setFlight(
         ) +
         "\n" +
 
+        "Departure: " +
+        QString::fromStdString(f.getDepartureTime().empty() ? "Not set" : f.getDepartureTime()) +
+        "\nArrival: " +
+        QString::fromStdString(f.getArrivalTime().empty() ? "Not set" : f.getArrivalTime()) +
+        "\n" +
+
         "Price: $" +
         QString::number(
             f.getPrice(),

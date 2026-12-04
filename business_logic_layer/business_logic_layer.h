@@ -21,14 +21,16 @@ public:
     // Flight behaviour
     void deleteLastEntry(); // deletes the last entry in the database
 
-    void addFlight(
+    bool addFlight(
         int flightID,
         const string &airline,
         const string &origin,
         const string &destination,
         const string &date,
         double price,
-        int totalSeats);
+        int totalSeats,
+        const string &departureTime,
+        const string &arrivalTime);
 
     bool updateFlight(
         int flightID,
@@ -37,11 +39,13 @@ public:
         const string &destination,
         const string &date,
         double price,
-        int totalSeats);
+        int totalSeats,
+        const string &departureTime,
+        const string &arrivalTime);
 
     bool deleteFlight(int flightID);
 
-    void addFlight(Flight &flight);
+    bool addFlight(Flight &flight);
 
     void showFlights();
 
@@ -54,6 +58,10 @@ public:
         const string &airline);
 
     // Customer behaviour
+    bool getCustomer(
+        int customerID, string &firstName, string &lastName,
+        string &email, string &phone);
+
     bool addCustomer(
         int customerID,
         const string &firstName,
@@ -80,6 +88,11 @@ public:
         int flightID);
 
     bool cancelReservation(int reservationID);
+
+    bool customerExists(int customerID);
+
+    bool modifyReservation(
+        int customerID, int reservationID, int newFlightID, string &error);
 
     void showReservations();
 
@@ -128,6 +141,8 @@ private:
     string destination;
     string origin;
     string date;
+    string departureTime;
+    string arrivalTime;
     double price;
     int totalSeats;
     int availableSeats;
@@ -142,7 +157,9 @@ public:
         const string &destination,
         const string &date,
         double price,
-        int totalSeats);
+        int totalSeats,
+        const string &departureTime,
+        const string &arrivalTime);
 
     // Constructor used when loading an existing flight
     // from the database.
@@ -154,7 +171,9 @@ public:
         const string &date,
         double price,
         int totalSeats,
-        int availableSeats);
+        int availableSeats,
+        const string &departureTime,
+        const string &arrivalTime);
 
     // Getters
     int getFlightID() const;
@@ -166,6 +185,10 @@ public:
     string getDestination() const;
 
     string getDate() const;
+
+    string getDepartureTime() const;
+
+    string getArrivalTime() const;
 
     double getPrice() const;
 

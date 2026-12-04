@@ -17,6 +17,8 @@ struct FlightRecord
     string origin;
     string destination;
     string date;
+    string departureTime;
+    string arrivalTime;
     double price;
     int totalSeats;
     int availableSeats;
@@ -32,6 +34,8 @@ struct ReservationRecord
     string origin;
     string destination;
     string flightDate;
+    string departureTime;
+    string arrivalTime;
 
     string bookingDate;
     string status;
@@ -56,6 +60,8 @@ struct BookingConfirmationRecord
     string origin;
     string destination;
     string flightDate;
+    string departureTime;
+    string arrivalTime;
     double flightPrice;
 
     // Payment information
@@ -88,7 +94,7 @@ public:
     sqlite3 *db; // creation of sqlite3 database
 
     // FLIGHTS TABLE
-    void addFlight(
+    bool addFlight(
         int flightID,
         const string &airline,
         const string &origin,
@@ -96,7 +102,9 @@ public:
         const string &date,
         double price,
         int totalSeats,
-        int availableSeats);
+        int availableSeats,
+        const string &departureTime,
+        const string &arrivalTime);
 
     bool updateFlight(
         int flightID,
@@ -105,9 +113,13 @@ public:
         const string &destination,
         const string &date,
         double price,
-        int totalSeats);
+        int totalSeats,
+        const string &departureTime,
+        const string &arrivalTime);
 
     bool deleteFlight(int flightID);
+
+    bool getFlight(int flightID, FlightRecord &flight);
 
     void showFlights(); // displays all flights in the database
 
@@ -123,6 +135,10 @@ public:
     void clearFlights();     // clears the database
 
     // CUSTOMERS TABLE
+    bool getCustomer(
+        int customerID, string &firstName, string &lastName,
+        string &email, string &phone);
+
     bool addCustomer(
         int customerID,
         const string &firstName,
@@ -159,6 +175,9 @@ public:
     string getReservationStatus(int reservationID);
 
     bool cancelReservation(int reservationID);
+
+    bool modifyReservation(
+        int reservationID, int oldFlightID, int newFlightID);
 
     int countActiveReservations(int customerID);
 

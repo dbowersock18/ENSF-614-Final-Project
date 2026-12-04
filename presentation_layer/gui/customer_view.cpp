@@ -1,10 +1,13 @@
 #include "customer_view.h"
+#include "flight_search_view.h"
 
 #include <QFormLayout>
 #include <QVBoxLayout>
 #include <QMessageBox>
 #include <QHeaderView>
 #include <QAbstractItemView>
+#include <QDialog>
+#include <QScrollArea>
 
 #include <string>
 #include <vector>
@@ -20,6 +23,13 @@ CustomerView::CustomerView(Business &business)
     : business(business),
       displayedCustomerID(-1)
 {
+    customerLookupBox = new QGroupBox("Find Customer Reservations");
+    lookupCustomerIDBox = new QLineEdit;
+    lookupCustomerIDBox->setPlaceholderText("Existing customer ID");
+    QPushButton *loadButton = new QPushButton("Load Reservations");
+    QFormLayout *lookupForm = new QFormLayout(customerLookupBox);
+    lookupForm->addRow("Customer ID:", lookupCustomerIDBox);
+    lookupForm->addRow(loadButton);
     // -------------------------------------------------------------------------
     // MY RESERVATIONS TABLE
     // -------------------------------------------------------------------------
@@ -29,7 +39,8 @@ CustomerView::CustomerView(Business &business)
 
 
     reservationTable =
-        new QTableWidget(0, 8);
+        new QTableWidget(0, 10);
+    reservationTable->setMinimumHeight(200);
 
 
     reservationTable->setHorizontalHeaderLabels(
@@ -41,7 +52,9 @@ CustomerView::CustomerView(Business &business)
             "Destination",
             "Flight Date",
             "Booking Date",
-            "Status"
+            "Status",
+            "Departure",
+            "Arrival"
         }
     );
 
@@ -64,7 +77,7 @@ CustomerView::CustomerView(Business &business)
     reservationTable
         ->horizontalHeader()
         ->setSectionResizeMode(
-            QHeaderView::Stretch
+            QHeaderView::ResizeToContents
         );
 
 
@@ -84,6 +97,13 @@ CustomerView::CustomerView(Business &business)
     reservationTableLayout->addWidget(
         refreshReservationsButton
     );
+
+    reservationSummary = new QLabel;
+    reservationSummary->setWordWrap(true);
+    changeFlightButton = new QPushButton("Change Flight");
+    changeFlightButton->setEnabled(false);
+    reservationTableLayout->addWidget(reservationSummary);
+    reservationTableLayout->addWidget(changeFlightButton);
 
 
     // -------------------------------------------------------------------------
@@ -216,6 +236,8 @@ CustomerView::CustomerView(Business &business)
     );
 
 
+    QPushButton *loadCustomerButton = new QPushButton("Load Customer");
+
     QPushButton *updateButton =
         new QPushButton("Update Customer");
 
@@ -228,6 +250,8 @@ CustomerView::CustomerView(Business &business)
         "Customer ID:",
         editIdBox
     );
+
+    editForm->addRow(loadCustomerButton);
 
     editForm->addRow(
         "First name:",
@@ -301,8 +325,16 @@ CustomerView::CustomerView(Business &business)
     // MAIN LAYOUT
     // -------------------------------------------------------------------------
 
-    QVBoxLayout *layout =
-        new QVBoxLayout(this);
+    QVBoxLayout *outerLayout = new QVBoxLayout(this);
+    QScrollArea *scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    QWidget *content = new QWidget;
+    QVBoxLayout *layout = new QVBoxLayout(content);
+    scroll->setWidget(content);
+    outerLayout->addWidget(scroll);
+    outerLayout->addWidget(backButton);
+
+    layout->addWidget(customerLookupBox);
 
 
     layout->addWidget(
@@ -328,14 +360,34 @@ CustomerView::CustomerView(Business &business)
     layout->addStretch();
 
 
-    layout->addWidget(
-        backButton
-    );
-
-
     // -------------------------------------------------------------------------
     // BUTTON CONNECTIONS
     // -------------------------------------------------------------------------
+
+    connect(loadButton, &QPushButton::clicked, this, &CustomerView::loadCustomerReservations);
+    connect(lookupCustomerIDBox, &QLineEdit::returnPressed,
+        this, &CustomerView::loadCustomerReservations);
+    connect(lookupCustomerIDBox, &QLineEdit::textChanged, this, [this]()
+    {
+        if (!agentMode)
+            return;
+        displayedCustomerID = -1;
+        reservationTable->setRowCount(0);
+        reservationBox->clear();
+        reservationSummary->setText("Load a customer to view reservations.");
+        changeFlightButton->setEnabled(false);
+    });
+    connect(changeFlightButton, &QPushButton::clicked, this, &CustomerView::changeFlight);
+    connect(reservationTable, &QTableWidget::itemSelectionChanged, this, [this]()
+    {
+        int row = reservationTable->currentRow();
+        bool selected = row >= 0 && !reservationTable->selectedItems().isEmpty() &&
+            reservationTable->item(row, 0) && reservationTable->item(row, 7);
+        changeFlightButton->setEnabled(agentMode && selected &&
+            reservationTable->item(row, 7)->text() == "CONFIRMED");
+        if (selected)
+            reservationBox->setText(reservationTable->item(row, 0)->text());
+    });
 
     connect(
         refreshReservationsButton,
@@ -352,6 +404,15 @@ CustomerView::CustomerView(Business &business)
         &CustomerView::createCustomer
     );
 
+
+    connect(loadCustomerButton, &QPushButton::clicked, this, &CustomerView::loadCustomer);
+    connect(editIdBox, &QLineEdit::textChanged, this, [this]()
+    {
+        editFirstNameBox->clear();
+        editLastNameBox->clear();
+        editEmailBox->clear();
+        editPhoneBox->clear();
+    });
 
     connect(
         updateButton,
@@ -388,11 +449,18 @@ void CustomerView::showFor(
 
     bool isAgent =
         (role == "Agent");
+    agentMode = isAgent;
+    customerLookupBox->setVisible(isAgent);
+    lookupCustomerIDBox->clear();
+    changeFlightButton->setVisible(isAgent);
+    changeFlightButton->setEnabled(false);
+    reservationTableBox->setTitle(isAgent ? "Customer Reservations" : "My Reservations");
+    reservationSummary->setText(isAgent ? "Load a customer to view reservations." : "");
 
 
-    // Customer-only reservation table
+    // Agents look up a customer; customers see only their own history.
     reservationTableBox->setVisible(
-        isCustomer
+        isCustomer || isAgent
     );
 
 
@@ -435,6 +503,7 @@ void CustomerView::showFor(
 
 void CustomerView::refreshReservations()
 {
+    changeFlightButton->setEnabled(false);
     reservationTable->clearContents();
 
     reservationTable->setRowCount(0);
@@ -450,6 +519,10 @@ void CustomerView::refreshReservations()
         business.getCustomerReservations(
             displayedCustomerID
         );
+
+    reservationSummary->setText(
+        QString("Customer %1: %2 reservation(s).")
+            .arg(displayedCustomerID).arg(static_cast<int>(reservations.size())));
 
 
     reservationTable->setRowCount(
@@ -563,13 +636,102 @@ void CustomerView::refreshReservations()
                 )
             )
         );
+
+        reservationTable->setItem(i, 8, new QTableWidgetItem(
+            QString::fromStdString(reservation.departureTime.empty() ? "Not set" : reservation.departureTime)));
+        reservationTable->setItem(i, 9, new QTableWidgetItem(
+            QString::fromStdString(reservation.arrivalTime.empty() ? "Not set" : reservation.arrivalTime)));
     }
 }
 
 
 // -----------------------------------------------------------------------------
-// CREATE CUSTOMER
+// CUSTOMER RESERVATION LOOKUP AND FLIGHT CHANGES
 // -----------------------------------------------------------------------------
+
+void CustomerView::loadCustomerReservations()
+{
+    if (!agentMode)
+        return;
+    bool ok = false;
+    int customerID = lookupCustomerIDBox->text().trimmed().toInt(&ok);
+    displayedCustomerID = -1;
+    reservationTable->setRowCount(0);
+    changeFlightButton->setEnabled(false);
+    reservationBox->clear();
+    if (!ok || !business.customerExists(customerID))
+    {
+        reservationSummary->setText("No customer loaded.");
+        QMessageBox::warning(this, "Customer Not Found", "Enter an existing customer ID.");
+        return;
+    }
+    displayedCustomerID = customerID;
+    refreshReservations();
+}
+
+void CustomerView::changeFlight()
+{
+    if (!agentMode || displayedCustomerID <= 0)
+        return;
+
+    int row = reservationTable->currentRow();
+    if (row < 0 || reservationTable->selectedItems().isEmpty() ||
+        reservationTable->item(row, 7)->text() != "CONFIRMED")
+        return;
+
+    int reservationID = reservationTable->item(row, 0)->text().toInt();
+    QDialog dialog(this);
+    dialog.setWindowTitle("Change Flight");
+    dialog.resize(850, 600);
+
+    QVBoxLayout *layout = new QVBoxLayout(&dialog);
+    layout->addWidget(new QLabel(
+        "Select a replacement for reservation " + QString::number(reservationID)));
+    FlightSearchView *search = new FlightSearchView(business);
+    search->selectButton->setText("Change to Selected Flight");
+    search->backButton->setText("Cancel Change");
+    layout->addWidget(search);
+
+    connect(search->backButton, &QPushButton::clicked, &dialog, &QDialog::reject);
+    connect(search->selectButton, &QPushButton::clicked, &dialog,
+        [this, search, &dialog, reservationID]()
+    {
+        Flight *flight = search->selectedFlight();
+        if (!flight)
+            return;
+
+        QString message = QString("Change reservation %1 to flight %2?\n"
+            "%3 to %4 on %5\nDeparture: %7  Arrival: %8\nFare: $%6\n\n"
+            "Completed payments will remain unchanged.")
+            .arg(reservationID).arg(flight->getFlightID())
+            .arg(QString::fromStdString(flight->getOrigin()))
+            .arg(QString::fromStdString(flight->getDestination()))
+            .arg(QString::fromStdString(flight->getDate()))
+            .arg(flight->getPrice(), 0, 'f', 2)
+            .arg(QString::fromStdString(flight->getDepartureTime().empty() ? "Not set" : flight->getDepartureTime()))
+            .arg(QString::fromStdString(flight->getArrivalTime().empty() ? "Not set" : flight->getArrivalTime()));
+
+        if (QMessageBox::question(&dialog, "Confirm Flight Change", message,
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
+
+        string error;
+        if (!business.modifyReservation(displayedCustomerID, reservationID,
+                flight->getFlightID(), error))
+        {
+            QMessageBox::warning(&dialog, "Flight Not Changed", QString::fromStdString(error));
+            return;
+        }
+        dialog.accept();
+    });
+
+    if (dialog.exec() == QDialog::Accepted)
+    {
+        refreshReservations();
+        QString message = "Reservation " + QString::number(reservationID) + " was updated.";
+        QMessageBox::information(this, "Flight Changed", message);
+    }
+}
 
 void CustomerView::createCustomer()
 {
@@ -648,6 +810,31 @@ void CustomerView::createCustomer()
 // -----------------------------------------------------------------------------
 // UPDATE CUSTOMER
 // -----------------------------------------------------------------------------
+
+void CustomerView::loadCustomer()
+{
+    if (!agentMode)
+        return;
+
+    bool ok;
+    int customerID = editIdBox->text().trimmed().toInt(&ok);
+    string firstName, lastName, email, phone;
+
+    if (!ok || !business.getCustomer(customerID, firstName, lastName, email, phone))
+    {
+        editFirstNameBox->clear();
+        editLastNameBox->clear();
+        editEmailBox->clear();
+        editPhoneBox->clear();
+        QMessageBox::warning(this, "Customer Not Found", "Enter an existing customer ID.");
+        return;
+    }
+
+    editFirstNameBox->setText(QString::fromStdString(firstName));
+    editLastNameBox->setText(QString::fromStdString(lastName));
+    editEmailBox->setText(QString::fromStdString(email));
+    editPhoneBox->setText(QString::fromStdString(phone));
+}
 
 void CustomerView::updateCustomer()
 {

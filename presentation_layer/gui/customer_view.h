@@ -6,6 +6,7 @@
 #include <QGroupBox>
 #include <QPushButton>
 #include <QTableWidget>
+#include <QLabel>
 
 #include "business_logic_layer.h"
 
@@ -31,14 +32,21 @@ private:
     // ID of the customer whose reservations are currently displayed.
     // -1 means no customer is selected.
     int displayedCustomerID;
+    bool agentMode = false;
 
 
     // ---------------- RESERVATION TABLE ----------------
 
     QGroupBox *reservationTableBox;
     QTableWidget *reservationTable;
+    QGroupBox *customerLookupBox;
+    QLineEdit *lookupCustomerIDBox;
+    QLabel *reservationSummary;
+    QPushButton *changeFlightButton;
 
     void refreshReservations();
+    void loadCustomerReservations();
+    void changeFlight();
 
 
     // ---------------- CREATE CUSTOMER ----------------
@@ -72,6 +80,8 @@ private:
     // ---------------- METHODS ----------------
 
     void createCustomer();
+
+    void loadCustomer();
 
     void updateCustomer();
 

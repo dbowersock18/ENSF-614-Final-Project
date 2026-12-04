@@ -44,6 +44,12 @@ Data::Data()
     );
 
 
+    // Older databases have no flight times. Leave those values blank until edited.
+    sqlite3_exec(db, "ALTER TABLE Flights ADD COLUMN departureTime TEXT NOT NULL DEFAULT '';",
+        nullptr, nullptr, nullptr);
+    sqlite3_exec(db, "ALTER TABLE Flights ADD COLUMN arrivalTime TEXT NOT NULL DEFAULT '';",
+        nullptr, nullptr, nullptr);
+
     // ------------------------------------------------------------------------
     // CUSTOMERS TABLE
     // ------------------------------------------------------------------------
@@ -200,7 +206,7 @@ Data::~Data()
 // FLIGHTS
 // ============================================================================
 
-void Data::addFlight(
+bool Data::addFlight(
     int flightID,
     const string &airline,
     const string &origin,
@@ -208,11 +214,13 @@ void Data::addFlight(
     const string &date,
     double price,
     int totalSeats,
-    int availableSeats)
+    int availableSeats,
+    const string &departureTime,
+    const string &arrivalTime)
 {
     string sql =
         "INSERT INTO Flights "
-        "(flightID, airline, origin, destination, date, price, totalSeats, availableSeats) "
+        "(flightID, airline, origin, destination, date, price, totalSeats, availableSeats, departureTime, arrivalTime) "
         "VALUES (" +
         to_string(flightID) + ", '" +
         airline + "', '" +
@@ -221,16 +229,16 @@ void Data::addFlight(
         date + "', " +
         to_string(price) + ", " +
         to_string(totalSeats) + ", " +
-        to_string(availableSeats) +
+        to_string(availableSeats) + ", '" + departureTime + "', '" + arrivalTime + "'" +
         ");";
 
-    sqlite3_exec(
+    return sqlite3_exec(
         db,
         sql.c_str(),
         nullptr,
         nullptr,
         nullptr
-    );
+    ) == SQLITE_OK;
 }
 
 
@@ -260,11 +268,40 @@ int printCallback(
 }
 
 
+bool Data::getFlight(int flightID, FlightRecord &flight)
+{
+    const char *sql =
+        "SELECT flightID, airline, origin, destination, date, price, totalSeats, "
+        "availableSeats, departureTime, arrivalTime FROM Flights WHERE flightID = ?;";
+    sqlite3_stmt *stmt = nullptr;
+
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+
+    sqlite3_bind_int(stmt, 1, flightID);
+    bool found = (sqlite3_step(stmt) == SQLITE_ROW);
+    if (found)
+    {
+        flight.flightID = sqlite3_column_int(stmt, 0);
+        flight.airline = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
+        flight.origin = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2));
+        flight.destination = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 3));
+        flight.date = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 4));
+        flight.price = sqlite3_column_double(stmt, 5);
+        flight.totalSeats = sqlite3_column_int(stmt, 6);
+        flight.availableSeats = sqlite3_column_int(stmt, 7);
+        flight.departureTime = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 8));
+        flight.arrivalTime = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 9));
+    }
+    sqlite3_finalize(stmt);
+    return found;
+}
+
 void Data::showFlights()
 {
     const char *sql =
         "SELECT flightID, airline, origin, destination, date, "
-        "price, totalSeats, availableSeats FROM Flights;";
+        "price, totalSeats, availableSeats, departureTime, arrivalTime FROM Flights;";
 
     char *errMsg = nullptr;
 
@@ -297,7 +334,7 @@ vector<FlightRecord> Data::searchFlights(
 
     const char *sql =
         "SELECT flightID, airline, origin, destination, date, "
-        "price, totalSeats, availableSeats "
+        "price, totalSeats, availableSeats, departureTime, arrivalTime "
         "FROM Flights "
         "WHERE (? = '' OR origin = ?) "
         "AND (? = '' OR destination = ?) "
@@ -466,6 +503,9 @@ vector<FlightRecord> Data::searchFlights(
             );
 
 
+        flight.departureTime = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 8));
+        flight.arrivalTime = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 9));
+
         flights.push_back(
             flight
         );
@@ -488,7 +528,9 @@ bool Data::updateFlight(
     const string &destination,
     const string &date,
     double price,
-    int totalSeats)
+    int totalSeats,
+    const string &departureTime,
+    const string &arrivalTime)
 {
     /*
         When totalSeats changes, availableSeats is adjusted
@@ -505,7 +547,7 @@ bool Data::updateFlight(
         "date = ?, "
         "price = ?, "
         "availableSeats = availableSeats + (? - totalSeats), "
-        "totalSeats = ? "
+        "totalSeats = ?, departureTime = ?, arrivalTime = ? "
         "WHERE flightID = ? "
         "AND availableSeats + (? - totalSeats) >= 0;";
 
@@ -591,17 +633,20 @@ bool Data::updateFlight(
 
     sqlite3_bind_int(
         stmt,
-        8,
+        10,
         flightID
     );
 
 
     sqlite3_bind_int(
         stmt,
-        9,
+        11,
         totalSeats
     );
 
+
+    sqlite3_bind_text(stmt, 8, departureTime.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 9, arrivalTime.c_str(), -1, SQLITE_TRANSIENT);
 
     bool success =
         (
@@ -999,6 +1044,31 @@ bool Data::customerExists(
     return found;
 }
 
+
+bool Data::getCustomer(
+    int customerID, string &firstName, string &lastName,
+    string &email, string &phone)
+{
+    const char *sql =
+        "SELECT firstName, lastName, email, COALESCE(phone, '') "
+        "FROM Customers WHERE customerID = ?;";
+    sqlite3_stmt *stmt = nullptr;
+
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+
+    sqlite3_bind_int(stmt, 1, customerID);
+    bool found = (sqlite3_step(stmt) == SQLITE_ROW);
+    if (found)
+    {
+        firstName = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
+        lastName = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
+        email = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2));
+        phone = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 3));
+    }
+    sqlite3_finalize(stmt);
+    return found;
+}
 
 bool Data::updateCustomer(
     int customerID,
@@ -1706,6 +1776,64 @@ bool Data::cancelReservation(
 }
 
 
+bool Data::modifyReservation(
+    int reservationID, int oldFlightID, int newFlightID)
+{
+    if (sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr) != SQLITE_OK)
+        return false;
+
+    sqlite3_stmt *stmt = nullptr;
+    bool ok = sqlite3_prepare_v2(db,
+        "UPDATE Flights SET availableSeats = availableSeats - 1 "
+        "WHERE flightID = ? AND availableSeats > 0;",
+        -1, &stmt, nullptr) == SQLITE_OK;
+    if (ok)
+    {
+        sqlite3_bind_int(stmt, 1, newFlightID);
+        ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+    }
+    sqlite3_finalize(stmt);
+    stmt = nullptr;
+
+    // Return the original seat only if taking the replacement seat succeeded.
+    if (ok)
+    {
+        ok = sqlite3_prepare_v2(db,
+            "UPDATE Flights SET availableSeats = availableSeats + 1 "
+            "WHERE flightID = ? AND availableSeats < totalSeats;",
+            -1, &stmt, nullptr) == SQLITE_OK;
+        if (ok)
+        {
+            sqlite3_bind_int(stmt, 1, oldFlightID);
+            ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+        }
+        sqlite3_finalize(stmt);
+        stmt = nullptr;
+    }
+
+    if (ok)
+    {
+        ok = sqlite3_prepare_v2(db,
+            "UPDATE Reservations SET flightID = ? WHERE reservationID = ? "
+            "AND flightID = ? AND status = 'CONFIRMED';",
+            -1, &stmt, nullptr) == SQLITE_OK;
+        if (ok)
+        {
+            sqlite3_bind_int(stmt, 1, newFlightID);
+            sqlite3_bind_int(stmt, 2, reservationID);
+            sqlite3_bind_int(stmt, 3, oldFlightID);
+            ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+        }
+        sqlite3_finalize(stmt);
+    }
+
+    if (ok && sqlite3_exec(db, "COMMIT;", nullptr, nullptr, nullptr) == SQLITE_OK)
+        return true;
+
+    sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+    return false;
+}
+
 int Data::countActiveReservations(
     int customerID)
 {
@@ -1884,7 +2012,7 @@ Data::getReservationsForCustomer(
         "f.destination, "
         "f.date, "
         "r.bookingDate, "
-        "r.status "
+        "r.status, f.departureTime, f.arrivalTime "
         "FROM Reservations r "
         "LEFT JOIN Flights f "
         "ON f.flightID = r.flightID "
@@ -2040,6 +2168,11 @@ Data::getReservationsForCustomer(
                 : "";
 
 
+        const unsigned char *departureTime = sqlite3_column_text(stmt, 9);
+        const unsigned char *arrivalTime = sqlite3_column_text(stmt, 10);
+        reservation.departureTime = departureTime ? reinterpret_cast<const char *>(departureTime) : "";
+        reservation.arrivalTime = arrivalTime ? reinterpret_cast<const char *>(arrivalTime) : "";
+
         reservations.push_back(
             reservation
         );
@@ -2081,7 +2214,7 @@ bool Data::getBookingConfirmation(
         "p.paymentDate, "
         "p.status, "
         "p.promoCode, "
-        "p.discount "
+        "p.discount, f.departureTime, f.arrivalTime "
         "FROM Reservations r "
         "JOIN Customers c "
         "ON c.customerID = r.customerID "
@@ -2301,6 +2434,9 @@ bool Data::getBookingConfirmation(
               )
             : "";
 
+
+    confirmation.departureTime = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 21));
+    confirmation.arrivalTime = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 22));
 
     confirmation.flightPrice =
         sqlite3_column_double(
@@ -2983,14 +3119,6 @@ bool Data::getMonthlyPromotionForDisplay(
         return false;
     }
 
-    // The Business layer supplies a simulated first-of-month date.
-    string day = today.substr(8, 2);
-
-    if (day != "01")
-    {
-        return false;
-    }
-
     // Example:
     // today    = 2026/11/01
     // monthKey = 2026/11
@@ -3002,17 +3130,8 @@ bool Data::getMonthlyPromotionForDisplay(
     // -------------------------------------------------------------------------
 
     const char *existingSql =
-        "SELECT "
-        "p.code, "
-        "p.description, "
-        "p.discountType, "
-        "p.discountValue, "
-        "p.expiryDate "
-        "FROM MonthlyPromotionHistory h "
-        "JOIN Promotions p "
-        "ON p.code = h.promoCode "
-        "WHERE h.customerID = ? "
-        "AND h.monthKey = ?;";
+        "SELECT 1 FROM MonthlyPromotionHistory "
+        "WHERE customerID = ? AND monthKey = ?;";
 
 
     sqlite3_stmt *existingStmt = nullptr;
@@ -3052,81 +3171,16 @@ bool Data::getMonthlyPromotionForDisplay(
     );
 
 
-    // If a promotion was already selected this month,
-    // return that same promotion again.
-    if (sqlite3_step(existingStmt) == SQLITE_ROW)
+    // An existing history entry means this customer was already notified.
+    int result = sqlite3_step(existingStmt);
+    sqlite3_finalize(existingStmt);
+
+    if (result != SQLITE_DONE)
     {
-        const unsigned char *code =
-            sqlite3_column_text(
-                existingStmt,
-                0
-            );
-
-
-        const unsigned char *description =
-            sqlite3_column_text(
-                existingStmt,
-                1
-            );
-
-
-        const unsigned char *discountType =
-            sqlite3_column_text(
-                existingStmt,
-                2
-            );
-
-
-        const unsigned char *expiryDate =
-            sqlite3_column_text(
-                existingStmt,
-                4
-            );
-
-
-        promotion.code =
-            code
-                ? reinterpret_cast<const char *>(code)
-                : "";
-
-
-        promotion.description =
-            description
-                ? reinterpret_cast<const char *>(description)
-                : "";
-
-
-        promotion.discountType =
-            discountType
-                ? reinterpret_cast<const char *>(discountType)
-                : "";
-
-
-        promotion.discountValue =
-            sqlite3_column_double(
-                existingStmt,
-                3
-            );
-
-
-        promotion.expiryDate =
-            expiryDate
-                ? reinterpret_cast<const char *>(expiryDate)
-                : "";
-
-
-        sqlite3_finalize(
-            existingStmt
-        );
-
-
-        return true;
+        if (result != SQLITE_ROW)
+            cout << "SQL Error: " << sqlite3_errmsg(db) << endl;
+        return false;
     }
-
-
-    sqlite3_finalize(
-        existingStmt
-    );
 
 
     // -------------------------------------------------------------------------
