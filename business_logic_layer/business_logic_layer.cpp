@@ -319,6 +319,14 @@ void Business::showCustomers()
     d.showCustomers();
 }
 
+bool Business::getCustomer(
+    int customerID, string &firstName, string &lastName,
+    string &email, string &phone)
+{
+    return customerID > 0 &&
+        d.getCustomer(customerID, firstName, lastName, email, phone);
+}
+
 bool Business::updateCustomer(
     int customerID,
     const string &firstName,

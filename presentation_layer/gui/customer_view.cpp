@@ -236,6 +236,8 @@ CustomerView::CustomerView(Business &business)
     );
 
 
+    QPushButton *loadCustomerButton = new QPushButton("Load Customer");
+
     QPushButton *updateButton =
         new QPushButton("Update Customer");
 
@@ -248,6 +250,8 @@ CustomerView::CustomerView(Business &business)
         "Customer ID:",
         editIdBox
     );
+
+    editForm->addRow(loadCustomerButton);
 
     editForm->addRow(
         "First name:",
@@ -400,6 +404,15 @@ CustomerView::CustomerView(Business &business)
         &CustomerView::createCustomer
     );
 
+
+    connect(loadCustomerButton, &QPushButton::clicked, this, &CustomerView::loadCustomer);
+    connect(editIdBox, &QLineEdit::textChanged, this, [this]()
+    {
+        editFirstNameBox->clear();
+        editLastNameBox->clear();
+        editEmailBox->clear();
+        editPhoneBox->clear();
+    });
 
     connect(
         updateButton,
@@ -797,6 +810,31 @@ void CustomerView::createCustomer()
 // -----------------------------------------------------------------------------
 // UPDATE CUSTOMER
 // -----------------------------------------------------------------------------
+
+void CustomerView::loadCustomer()
+{
+    if (!agentMode)
+        return;
+
+    bool ok;
+    int customerID = editIdBox->text().trimmed().toInt(&ok);
+    string firstName, lastName, email, phone;
+
+    if (!ok || !business.getCustomer(customerID, firstName, lastName, email, phone))
+    {
+        editFirstNameBox->clear();
+        editLastNameBox->clear();
+        editEmailBox->clear();
+        editPhoneBox->clear();
+        QMessageBox::warning(this, "Customer Not Found", "Enter an existing customer ID.");
+        return;
+    }
+
+    editFirstNameBox->setText(QString::fromStdString(firstName));
+    editLastNameBox->setText(QString::fromStdString(lastName));
+    editEmailBox->setText(QString::fromStdString(email));
+    editPhoneBox->setText(QString::fromStdString(phone));
+}
 
 void CustomerView::updateCustomer()
 {

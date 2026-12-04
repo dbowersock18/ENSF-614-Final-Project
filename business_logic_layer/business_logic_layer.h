@@ -58,6 +58,10 @@ public:
         const string &airline);
 
     // Customer behaviour
+    bool getCustomer(
+        int customerID, string &firstName, string &lastName,
+        string &email, string &phone);
+
     bool addCustomer(
         int customerID,
         const string &firstName,
