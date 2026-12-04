@@ -81,6 +81,8 @@ private:
 
     void createCustomer();
 
+    void loadCustomer();
+
     void updateCustomer();
 
     void cancelReservation();

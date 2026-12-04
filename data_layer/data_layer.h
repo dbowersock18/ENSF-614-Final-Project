@@ -135,6 +135,10 @@ public:
     void clearFlights();     // clears the database
 
     // CUSTOMERS TABLE
+    bool getCustomer(
+        int customerID, string &firstName, string &lastName,
+        string &email, string &phone);
+
     bool addCustomer(
         int customerID,
         const string &firstName,

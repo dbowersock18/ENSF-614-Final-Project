@@ -1045,6 +1045,31 @@ bool Data::customerExists(
 }
 
 
+bool Data::getCustomer(
+    int customerID, string &firstName, string &lastName,
+    string &email, string &phone)
+{
+    const char *sql =
+        "SELECT firstName, lastName, email, COALESCE(phone, '') "
+        "FROM Customers WHERE customerID = ?;";
+    sqlite3_stmt *stmt = nullptr;
+
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+
+    sqlite3_bind_int(stmt, 1, customerID);
+    bool found = (sqlite3_step(stmt) == SQLITE_ROW);
+    if (found)
+    {
+        firstName = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 0));
+        lastName = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 1));
+        email = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 2));
+        phone = reinterpret_cast<const char *>(sqlite3_column_text(stmt, 3));
+    }
+    sqlite3_finalize(stmt);
+    return found;
+}
+
 bool Data::updateCustomer(
     int customerID,
     const string &firstName,
